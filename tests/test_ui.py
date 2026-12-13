@@ -85,10 +85,10 @@ def main():
         page.screenshot(path=SHOTS / "lang.png")
         page.click("[data-lang=uz]")
         page.wait_for_selector(".tile")
-        assert page.locator(".tile").count() == 7
+        assert page.locator(".tile").count() == 11
         page.screenshot(path=SHOTS / "home.png")
 
-        for index in range(7):
+        for index in range(11):
             page.click("nav button[data-t=games]")
             page.wait_for_selector(".tile")
             page.locator(".tile").nth(index).click()
@@ -100,13 +100,12 @@ def main():
                 page.mouse.click(box["x"] + box["width"] * (0.2 + 0.1 * i), box["y"] + box["height"] * 0.4)
                 page.keyboard.press(["ArrowLeft", "ArrowDown", "ArrowRight", " "][i % 4])
                 page.wait_for_timeout(150)
-            if index == 0:
-                page.screenshot(path=SHOTS / "tetris.png")
+            page.screenshot(path=SHOTS / f"g{index}.png")
             if page.locator("#gEnd").is_enabled():
                 page.click("#gEnd")
             page.wait_for_selector("#gResult >> text=Balans", timeout=15000)
             page.click("#gBack")
-        print("OK brauzerda 7 ta o'yin ochildi, o'ynaldi va server natijani qabul qildi")
+        print("OK brauzerda 11 ta o'yin ochildi, o'ynaldi va server natijani qabul qildi")
 
         async def give():
             async with database.tx() as db:
@@ -120,7 +119,7 @@ def main():
         page.wait_for_selector("#uname")
         page.fill("#uname", "@ismoil_test")
         page.locator("[data-buy=stars]").first.click()
-        page.wait_for_selector("text=Kutilmoqda")
+        page.wait_for_selector(".badge.pending")
         page.screenshot(path=SHOTS / "shop.png")
         for tab, marker in (("top", "text=TOP 100"), ("profile", "text=Achkolar tarixi"), ("home", "#redeem")):
             page.click(f"nav button[data-t={tab}]")

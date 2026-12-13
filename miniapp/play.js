@@ -24,7 +24,9 @@ const PADS = {
   tetris: [['◀', 1], ['⟳', 5], ['▶', 2], ['▼', 4], ['⤓', 6]],
   snake: [['◀', 1], ['▲', 3], ['▼', 4], ['▶', 2]],
   '2048': [['◀', 1], ['▲', 3], ['▼', 4], ['▶', 2]],
+  racer: [['◀', 1], ['▶', 2]],
 };
+const DRAG = ['pong', 'breakout', 'galaxy', 'jumper'];   // barmoq bilan suriladigan o'yinlar
 const MAX_LOG = 59000, MAX_TICKS = 60 * 60 * 30;
 
 function openGame(info, onClose) {
@@ -34,7 +36,7 @@ function openGame(info, onClose) {
     lastPaddle = null, raf = 0, last = 0, acc = 0, best = info.best;
 
   $('#overlay').innerHTML = `<div class="game"><div class="wrap">
-    <div class="row"><button id="gBack">${T('← Orqaga')}</button><b class="grow">${esc(info.icon)} ${esc(info.title)}</b>
+    <div class="row"><button id="gBack">${T('← Orqaga')}</button><b class="grow">${esc(info.icon)} ${esc(T(info.title))}</b>
     <button id="gSound"></button></div>
     <div class="muted" style="margin-top:8px">🏆 ${T('Rekord')}: <b id="gBest">${num(best)}</b> · ${T('{size} natija = {reward} achko · kunlik limit {limit}', { size: num(info.unit_size), reward: num(info.unit_reward), limit: num(info.daily_limit) })}</div>
     <canvas id="gCanvas" width="360" height="540"></canvas>
@@ -122,15 +124,17 @@ function openGame(info, onClose) {
   canvas.onpointerdown = e => {
     e.preventDefault();
     const [x, y] = pointer(e); down = [x, y];
-    if (slug === 'flappy') input(5);
+    if (slug === 'flappy' || slug === 'stack') input(5);
+    else if (slug === 'racer') input(x < 180 ? 1 : 2);
     else if (slug === 'memory') { const k = game.cardAt(x, y); if (k >= 0) input(100 + k); }
-    else if (slug === 'pong' || slug === 'breakout') movePaddle(x);
+    else if (DRAG.includes(slug)) movePaddle(x);
   };
-  canvas.onpointermove = e => { if (down && (slug === 'pong' || slug === 'breakout')) movePaddle(pointer(e)[0]); };
+  canvas.onpointermove = e => { if (down && DRAG.includes(slug)) movePaddle(pointer(e)[0]); };
   canvas.onpointercancel = () => { down = null; };
   canvas.onpointerup = e => {
     if (!down) return;
     const [x, y] = pointer(e), dx = x - down[0], dy = y - down[1]; down = null;
+    if (slug === 'racer') return;
     if (PADS[slug] && Math.max(Math.abs(dx), Math.abs(dy)) > 25) input(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 4));
     else if (slug === 'tetris') input(5);
   };

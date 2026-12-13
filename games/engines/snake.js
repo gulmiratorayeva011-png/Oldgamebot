@@ -34,9 +34,24 @@
     };
     s.head = () => body[0]; s.food = () => food;
     s.draw = function (c) {
-      G.rect(c, 0, 0, G.W, G.H, '#0e1512');
-      body.forEach((b, i) => G.rect(c, b[0] * C + 1, b[1] * C + 1, C - 2, C - 2, i ? '#1f9d55' : '#4ade80'));
-      if (food) G.rect(c, food[0] * C + 3, food[1] * C + 3, C - 6, C - 6, '#f87171');
+      G.bg(c, '#052e2b', '#0b1220');
+      for (let y = 0; y < ROWS; y++) for (let x = y % 2; x < COLS; x += 2) G.rect(c, x * C, y * C, C, C, 'rgba(255,255,255,.035)');
+      if (food) {
+        const x = food[0] * C + C / 2, y = food[1] * C + C / 2;
+        G.glow(c, '#ef4444', 18, () => G.circle(c, x, y + 1, 8, '#ef4444'));
+        G.circle(c, x - 3, y - 2, 2.5, '#fecaca'); G.rect(c, x, y - 11, 2, 5, '#84cc16');
+      }
+      for (let i = body.length - 1; i >= 0; i--) {
+        const b = body[i];
+        G.glow(c, '#22c55e', i ? 0 : 16, () => G.round(c, b[0] * C + 1, b[1] * C + 1, C - 2, C - 2, 7,
+          i ? 'hsl(' + (145 + i * 4 % 60) + ',70%,' + (52 - Math.min(18, i)) + '%)' : '#86efac'));
+      }
+      const h = body[0], cx = h[0] * C + C / 2, cy = h[1] * C + C / 2;
+      for (const k of [-1, 1]) {
+        const ex = cx + dir[0] * 3 + (dir[1] ? k * 4 : 0), ey = cy + dir[1] * 3 + (dir[0] ? k * 4 : 0);
+        G.circle(c, ex, ey, 3, '#fff'); G.circle(c, ex + dir[0], ey + dir[1], 1.6, '#111');
+      }
+      G.text(c, '🍎 ' + s.score, 36, 16, 16);
     };
     return s;
   };

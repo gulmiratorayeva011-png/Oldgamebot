@@ -8,7 +8,7 @@ STARS_RATE = 5000
 STARS_PACKS = (50, 100, 200, 300, 500, 1000)
 PREMIUM_PRICE = 1_500_000
 USERNAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{3,31}")
-STATUSES = {"pending": "Kutilmoqda", "processing": "Bajarilmoqda", "done": "Bajarildi", "cancelled": "Bekor qilindi"}
+STATUSES = {"pending": "Yangi", "processing": "Kutilmoqda", "done": "Bajarildi", "cancelled": "Rad etildi"}
 TRANSITIONS = {"pending": {"processing", "done", "cancelled"}, "processing": {"done", "cancelled"}}
 
 

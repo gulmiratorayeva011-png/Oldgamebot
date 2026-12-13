@@ -2,7 +2,7 @@ const TABS = [['dash', 'Statistika', 'stats'], ['users', 'Foydalanuvchilar', 'us
   ['topups', 'To\'lovlar', 'topup'], ['support', 'Support', 'support'], ['payment', 'To\'lov sozlamasi', 'super'],
   ['cast', 'Xabar', 'broadcast'], ['promo', 'Promokod', 'promo'], ['channels', 'Kanallar', 'channels'],
   ['games', 'Sozlamalar', 'games'], ['admins', 'Adminlar', 'super'], ['logs', 'Jurnal', 'logs'], ['backup', 'Backup', 'super']];
-const STATUS = { pending: 'Kutilmoqda', processing: 'Bajarilmoqda', done: 'Bajarildi', cancelled: 'Bekor qilindi' };
+const STATUS = { pending: 'Yangi', processing: 'Kutilmoqda', done: 'Bajarildi', cancelled: 'Rad etildi' };
 let me, tab, orderStatus = 'pending', topupStatus = 'review';
 const view = () => $('#view');
 const can = p => p === 'super' ? me.super : me.perms.includes(p);

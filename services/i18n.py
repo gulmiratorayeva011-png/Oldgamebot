@@ -72,8 +72,8 @@ T = {
     "✅ Buyurtma #{id} qabul qilindi. Bajarilganda xabar beramiz.": ("✅ Заказ #{id} принят. Сообщим, когда выполним.", "✅ Order #{id} accepted. We will notify you when it is done."),
     "Buyurtma #{id} ({product}, @{username}): {status}.": ("Заказ #{id} ({product}, @{username}): {status}.", "Order #{id} ({product}, @{username}): {status}."),
     "{price} achko hisobingizga qaytarildi.": ("{price} очков возвращено на баланс.", "{price} points were returned to your balance."),
-    "Kutilmoqda": ("Ожидает", "Pending"), "Bajarilmoqda": ("Выполняется", "In progress"),
-    "Bajarildi": ("Выполнен", "Completed"), "Bekor qilindi": ("Отменён", "Cancelled"),
+    "Yangi": ("Новый", "New"), "Kutilmoqda": ("Ожидает", "Pending"), "Rad etildi": ("Отклонён", "Rejected"),
+    "Bajarildi": ("Выполнен", "Completed"),
     "1 oylik Telegram Premium": ("Telegram Premium на 1 месяц", "1-month Telegram Premium"),
     # achko sotib olish
     "💳 <b>Achko sotib olish</b>\nPaketni tanlang:": ("💳 <b>Купить очки</b>\nВыберите пакет:", "💳 <b>Buy points</b>\nChoose a package:"),
@@ -121,24 +121,38 @@ T = {
     "O'yin": ("Игра", "Game"), "Referal bonusi": ("Реферальный бонус", "Referral bonus"),
     "Buyurtma": ("Заказ", "Order"), "Qaytarildi": ("Возврат", "Refund"), "Admin": ("Админ", "Admin"),
     "Achko xaridi": ("Покупка очков", "Points purchase"),
-    "waiting": ("waiting", "waiting"),
+    # yangi o'yinlar
+    "Galaktika": ("Галактика", "Galaxy"), "Poyga": ("Гонки", "Racing"), "Sakrash": ("Прыжки", "Jumper"),
+    "Minora": ("Башня", "Tower"), "Minalar": ("Сапёр", "Minesweeper"), "X-O": ("Крестики-нолики", "Tic-tac-toe"),
+    "🎮 <b>O'yinlar</b>\n👇 Chatda o'ynaladiganlar pastdagi tugmalarda, qolganlari ilovada.":
+        ("🎮 <b>Игры</b>\n👇 Кнопки ниже — игры прямо в чате, остальные в приложении.",
+         "🎮 <b>Games</b>\n👇 The buttons below are chat games, the rest are in the app."),
+    "💣 <b>Minalar</b>\nKatakni oching, minaga tushmang. Ochildi: <b>{score}</b>/{total}":
+        ("💣 <b>Сапёр</b>\nОткрывайте клетки, не попадите на мину. Открыто: <b>{score}</b>/{total}",
+         "💣 <b>Minesweeper</b>\nOpen cells and avoid the mines. Opened: <b>{score}</b>/{total}"),
+    "⭕ <b>X-O</b>\nSiz ❌, bot ⭕. Yutsangiz achko olasiz.":
+        ("⭕ <b>Крестики-нолики</b>\nВы ❌, бот ⭕. За победу начисляются очки.",
+         "⭕ <b>Tic-tac-toe</b>\nYou are ❌, the bot is ⭕. Win to earn points."),
+    "💥 Mina!": ("💥 Мина!", "💥 Mine!"), "🎉 Yutdingiz!": ("🎉 Вы победили!", "🎉 You win!"),
+    "😅 Bot yutdi.": ("😅 Победил бот.", "😅 The bot wins."), "🤝 Durang.": ("🤝 Ничья.", "🤝 Draw."),
+    "⚙️ Admin": ("⚙️ Админ", "⚙️ Admin"),
 }
 
 GUIDE = {
     "uz": ("📖 <b>Qo'llanma</b>\n\n1️⃣ <b>Achko yig'ish:</b> o'yin o'ynang, do'st taklif qiling, promokod kiriting.\n"
-           "2️⃣ <b>O'yinlar:</b> ilovada 7 ta o'yin, chatda 2048. Har birida kunlik limit bor.\n"
+           "2️⃣ <b>O'yinlar:</b> ilovada 11 ta o'yin, chatda 2048, Minalar va X-O. Har birida kunlik limit bor.\n"
            "3️⃣ <b>Achko sotib olish:</b> paket tanlang, kartaga pul o'tkazing, chek rasmini botga yuboring.\n"
            "4️⃣ <b>Do'kon:</b> Stars yoki Premium tanlang, username yozing. Admin bajaradi va xabar keladi.\n"
            "5️⃣ <b>Referal:</b> havolangizni ulashing.\n6️⃣ <b>Til va rang:</b> ⚙️ bo'limida.\n"
            "7️⃣ <b>Savol bo'lsa:</b> 🆘 Support."),
     "ru": ("📖 <b>Инструкция</b>\n\n1️⃣ <b>Как получить очки:</b> играйте, приглашайте друзей, вводите промокоды.\n"
-           "2️⃣ <b>Игры:</b> 7 игр в приложении, 2048 в чате. У каждой дневной лимит.\n"
+           "2️⃣ <b>Игры:</b> 11 игр в приложении; в чате 2048, сапёр и крестики-нолики. У каждой дневной лимит.\n"
            "3️⃣ <b>Купить очки:</b> выберите пакет, переведите деньги на карту, отправьте фото чека в бот.\n"
            "4️⃣ <b>Магазин:</b> выберите Stars или Premium и укажите username. Админ выполнит и вы получите сообщение.\n"
            "5️⃣ <b>Рефералы:</b> делитесь своей ссылкой.\n6️⃣ <b>Язык и цвет:</b> раздел ⚙️.\n"
            "7️⃣ <b>Вопросы:</b> 🆘 Поддержка."),
     "en": ("📖 <b>Guide</b>\n\n1️⃣ <b>Earn points:</b> play games, invite friends, redeem promo codes.\n"
-           "2️⃣ <b>Games:</b> 7 games in the app, 2048 in chat. Each has a daily limit.\n"
+           "2️⃣ <b>Games:</b> 11 games in the app; 2048, Minesweeper and Tic-tac-toe in chat. Each has a daily limit.\n"
            "3️⃣ <b>Buy points:</b> choose a package, pay to the card, send a photo of the receipt to the bot.\n"
            "4️⃣ <b>Shop:</b> choose Stars or Premium and enter a username. An admin completes it and you get a message.\n"
            "5️⃣ <b>Referrals:</b> share your link.\n6️⃣ <b>Language & colour:</b> in ⚙️.\n"

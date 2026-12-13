@@ -210,12 +210,12 @@ async def main():
 
     # ---- qolgan admin bo'limlari ----
     games = await call(fakes.SUPER, "GET", "/api/admin/games")
-    assert len(games["games"]) == 7
+    assert len(games["games"]) == 13
     await call(fakes.SUPER, "POST", "/api/admin/games/flappy",
                {"unit_size": 1, "unit_reward": 2, "daily_limit": 500, "enabled": False})
     await call(1, "POST", "/api/games/flappy/start", {}, status=404)
     stats = await call(fakes.SUPER, "GET", "/api/admin/dashboard")
-    assert stats["totals"]["users"] >= 8 and len(stats["users"]) == 14 and len(stats["games"]) == 7
+    assert stats["totals"]["users"] >= 8 and len(stats["users"]) == 14 and len(stats["games"]) == 13
     for path in ("channels", "logs", "users", "users/2", "broadcasts", "admins", "promos"):
         await call(fakes.SUPER, "GET", f"/api/admin/{path}")
     await call(1, "GET", "/api/shop")

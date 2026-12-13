@@ -21,7 +21,7 @@ const title = (icon, text) => `<div class="title"><button data-go="${SUB[tab]}">
 const empty = text => `<div class="card muted center">${text}</div>`;
 
 function gameTiles(games) {
-  return `<div class="grid">${games.map((g, i) => `<div class="card tile game-tile" data-g="${i}"><div class="ic">${esc(g.icon)}</div><b>${esc(g.title)}</b>
+  return `<div class="grid">${games.map((g, i) => `<div class="card tile game-tile" data-g="${i}"><div class="ic">${esc(g.icon)}</div><b>${esc(T(g.title))}</b>
     <div class="muted">${T('Rekord')}: ${num(g.best)}</div><div class="bar"><i style="width:${Math.min(100, g.today / (g.daily_limit || 1) * 100)}%"></i></div>
     <div class="muted small">${T('Bugun')}: ${num(g.today)}/${num(g.daily_limit)}</div></div>`).join('')}</div>`;
 }
@@ -78,7 +78,7 @@ const views = {
   },
   async shop() {
     const shop = await api('/api/shop');
-    const names = { pending: 'Kutilmoqda', processing: 'Bajarilmoqda', done: 'Bajarildi', cancelled: 'Bekor qilindi' };
+    const names = { pending: 'Yangi', processing: 'Kutilmoqda', done: 'Bajarildi', cancelled: 'Rad etildi' };
     const label = o => o.kind === 'stars' ? `${o.stars} Stars` : T('Premium 1 oy');
     return { html: header() + `<div class="seg"><button class="on">${T('Stars va Premium')}</button><button data-go="buy">${T('Achko olish')}</button></div>
       <div class="card"><b>${T('Kimga?')}</b><input id="uname" placeholder="@username" value="${me.user.username ? '@' + esc(me.user.username) : ''}">
@@ -154,7 +154,7 @@ const views = {
   },
   async guide() {
     const items = [['💰', 'Achko yig\'ish', 'O\'yin o\'ynang, do\'st taklif qiling yoki promokod kiriting.'],
-      ['🎮', 'O\'yinlar', 'Ilovada 7 ta o\'yin, chatda 2048. Har birida kunlik limit bor.'],
+      ['🎮', 'O\'yinlar', 'Ilovada 11 ta o\'yin, chatda 2048, Minalar va X-O. Har birida kunlik limit bor.'],
       ['💳', 'Achko sotib olish', 'Paket tanlang, kartaga to\'lang, chek rasmini botga yuboring. Admin tasdiqlaydi.'],
       ['🛍', 'Do\'kon', 'Stars yoki Premium tanlang va username yozing. Admin bajargach xabar keladi.'],
       ['👥', 'Referal', 'Havolangizni ulashing, yangi do\'st uchun achko olasiz.'],

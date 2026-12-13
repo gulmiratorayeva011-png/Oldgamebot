@@ -51,13 +51,25 @@
     };
     s.board = () => board; s.piece = () => cur;
     s.draw = function (c) {
-      G.rect(c, 0, 0, G.W, G.H, '#0b0f0d'); G.rect(c, OX, OY, COLS * C, ROWS * C, '#151c19');
-      const cell = (x, y, k) => G.rect(c, OX + x * C + 1, OY + y * C + 1, C - 2, C - 2, COLORS[k]);
+      G.bg(c, '#1e1b4b', '#0b1020');
+      G.round(c, OX - 4, OY - 4, COLS * C + 8, ROWS * C + 8, 10, 'rgba(148,163,184,.35)');
+      G.rect(c, OX, OY, COLS * C, ROWS * C, '#0b1020');
+      for (let x = 1; x < COLS; x++) G.rect(c, OX + x * C, OY, 1, ROWS * C, 'rgba(255,255,255,.06)');
+      for (let y = 1; y < ROWS; y++) G.rect(c, OX, OY + y * C, COLS * C, 1, 'rgba(255,255,255,.06)');
+      const cell = (x, y, k) => G.block(c, OX + x * C + 1, OY + y * C + 1, C - 2, C - 2, 5, COLORS[k]);
       board.forEach((r, y) => r.forEach((v, x) => { if (v) cell(x, y, v - 1); }));
-      if (!s.over) cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) cell(cur.x + dx, cur.y + dy, cur.k); }));
-      G.text(c, G.t('Keyingi'), 315, 30, 14, '#9ca3af');
-      SHAPES[next].forEach((r, dy) => r.forEach((v, dx) => { if (v) G.rect(c, 290 + dx * 14, 50 + dy * 14, 12, 12, COLORS[next]); }));
-      G.text(c, G.t('Qatorlar'), 315, 120, 14, '#9ca3af'); G.text(c, String(s.lines), 315, 145, 22);
+      if (!s.over) {
+        let ghost = cur.y; while (fits(cur.m, cur.x, ghost + 1)) ghost++;
+        cur.m.forEach((r, dy) => r.forEach((v, dx) => {
+          if (v) G.round(c, OX + (cur.x + dx) * C + 2, OY + (ghost + dy) * C + 2, C - 4, C - 4, 5, 'rgba(255,255,255,.14)');
+        }));
+        cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) cell(cur.x + dx, cur.y + dy, cur.k); }));
+      }
+      G.round(c, 280, 14, 72, 82, 10, 'rgba(255,255,255,.07)');
+      G.text(c, G.t('Keyingi'), 316, 30, 13, '#c7d2fe');
+      SHAPES[next].forEach((r, dy) => r.forEach((v, dx) => { if (v) G.block(c, 292 + dx * 14, 52 + dy * 14, 13, 13, 3, COLORS[next]); }));
+      G.round(c, 280, 108, 72, 60, 10, 'rgba(255,255,255,.07)');
+      G.text(c, G.t('Qatorlar'), 316, 124, 13, '#c7d2fe'); G.text(c, String(s.lines), 316, 149, 22);
     };
     return s;
   };

@@ -34,12 +34,13 @@
     };
     s.ball = () => [x, y];
     s.draw = function (c) {
-      G.rect(c, 0, 0, G.W, G.H, '#0b0f0d');
-      const col = ['#f87171','#fb923c','#facc15','#4ade80','#22d3ee'];
-      for (const b of bricks) G.rect(c, b.x, b.y, BW, BH, col[b.r]);
-      G.rect(c, px - PW / 2, PY, PW, 10, '#4ade80');
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
-      G.text(c, G.t('Jon') + ': ' + s.lives, 45, 25, 16); G.text(c, G.t('Bloklar') + ': ' + s.score, 300, 25, 16);
+      G.bg(c, '#0f172a', '#312e81');
+      G.stars(c, s.tick, 0.2);
+      const col = ['#f43f5e','#f97316','#eab308','#22c55e','#06b6d4'];
+      for (const b of bricks) G.block(c, b.x, b.y, BW, BH, 5, col[b.r]);
+      G.glow(c, '#a78bfa', 18, () => G.round(c, px - PW / 2, PY, PW, 12, 6, G.lin(c, px - PW / 2, 0, px + PW / 2, 0, '#c084fc', '#38bdf8')));
+      G.glow(c, '#fff', 16, () => G.circle(c, x, y, R, '#fff'));
+      G.text(c, '❤️'.repeat(Math.max(0, s.lives)), 45, 25, 15); G.text(c, G.t('Bloklar') + ': ' + s.score, 300, 25, 16);
     };
     return s;
   };

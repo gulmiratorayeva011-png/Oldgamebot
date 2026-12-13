@@ -49,14 +49,38 @@ def as_int(value, label="qiymat") -> int:
     return number
 
 
+def find_route(method: str, path: str):
+    for m, pattern, perm, func in ROUTES:
+        match = re.fullmatch(re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", pattern), path)
+        if m == method and match:
+            return perm, func, match.groupdict()
+    return None
+
+
+def allowed(me: dict | None, perm: str) -> bool:
+    if not me or (perm == "super" and not me["super"]):
+        return False
+    return perm in ("any", "super") or perm in me["perms"]
+
+
+async def call(ctx: Context, uid: int, method: str, path: str, body: dict | None = None, query: dict | None = None):
+    """Admin amallarini botning o'zidan bajarish: Mini App bilan bir xil yo'llar va ruxsatlar."""
+    perm, func, params = find_route(method, path)
+    async with ctx.database.tx() as db:
+        user = await db.one("SELECT * FROM users WHERE id = :i", i=uid)
+        me = await admin.identity(db, ctx.settings, uid)
+    if not user or not perm or not allowed(me, perm):
+        raise AppError("Ruxsat yo'q.", 403)
+    return await func(Request(ctx, user, me, body or {}, query or {}, params))
+
+
 async def dispatch(ctx: Context, method: str, path: str, headers: dict, body: dict, query: dict):
     """(status, javob) qaytaradi. Har bir so'rov initData bilan tekshiriladi."""
     lang = "uz"
     try:
-        for m, pattern, perm, func in ROUTES:
-            match = re.fullmatch(re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", pattern), path)
-            if m != method or not match:
-                continue
+        found = find_route(method, path)
+        if found:
+            perm, func, params = found
             auth = headers.get("authorization", "")
             tg = verify_init_data(auth[4:] if auth.startswith("tma ") else "", ctx.settings.bot_token)
             uid = int(tg["id"])
@@ -66,12 +90,11 @@ async def dispatch(ctx: Context, method: str, path: str, headers: dict, body: di
                 me = await admin.identity(db, ctx.settings, uid) if perm else None
             lang = user["lang"] or "uz"
             if perm:
-                if not me or (perm == "super" and not me["super"]) or (
-                        perm not in ("any", "super") and perm not in me["perms"]):
+                if not allowed(me, perm):
                     raise AppError("Ruxsat yo'q.", 403)
             elif user["is_blocked"]:
                 raise AppError("Siz bloklangansiz.", 403)
-            request = Request(ctx, user, me, body or {}, query or {}, match.groupdict())
+            request = Request(ctx, user, me, body or {}, query or {}, params)
             return 200, await func(request)
         return 404, {"error": "Topilmadi."}
     except AppError as exc:
@@ -122,7 +145,7 @@ async def me(r: Request):
 @route("GET", "/api/games")
 async def game_list(r: Request):
     async with r.tx() as db:
-        return await games.catalog(db, r.ctx.settings, r.uid)
+        return await games.catalog(db, r.ctx.settings, r.uid, chat=False)
 
 
 @route("GET", "/api/games/{slug}/history")

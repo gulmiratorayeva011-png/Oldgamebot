@@ -35,14 +35,16 @@ async def replay(payload: dict) -> dict:
     return json.loads(out)
 
 
-async def catalog(db, settings, user_id: int) -> list[dict]:
-    return await db.all(
-        "SELECT g.slug, g.title, g.icon, g.unit_size, g.unit_reward, g.daily_limit, "
+async def catalog(db, settings, user_id: int, chat: bool = True) -> list[dict]:
+    """chat=False - faqat Mini App'da o'ynaladiganlar."""
+    rows = await db.all(
+        "SELECT g.slug, g.title, g.icon, g.unit_size, g.unit_reward, g.daily_limit, g.chat, "
         "CAST(COALESCE((SELECT MAX(score) FROM scores s WHERE s.game = g.slug AND s.user_id = :u1), 0) AS INT) AS best, "
         "CAST(COALESCE((SELECT SUM(reward) FROM scores s WHERE s.game = g.slug AND s.user_id = :u2 "
         "AND s.day = :day), 0) AS INT) AS today "
         "FROM games g WHERE g.enabled ORDER BY g.position",
         u1=user_id, u2=user_id, day=settings.today())
+    return [r for r in rows if chat or not r["chat"]]
 
 
 async def history(db, user_id: int, game: str) -> list[dict]:
@@ -78,7 +80,12 @@ async def finish(database, settings, user_id: int, session_id: str, ticks: int, 
     if ticks > (elapsed + 3) * TPS:
         raise AppError("Natija tekshiruvdan o'tmadi (vaqt mos emas).")
     result = await replay({"game": session["game"], "seed": session["seed"], "ticks": ticks, "inputs": inputs})
+    return await award(database, settings, user_id, session, result["score"])
 
+
+async def award(database, settings, user_id: int, session: dict, score: int) -> dict:
+    """Seansni bir marta yopadi va serverda hisoblangan natija uchun mukofot beradi."""
+    session_id = session["id"]
     async with database.tx() as db:
         await wallet.lock_user(db, user_id)
         claimed = await db.one(
@@ -90,16 +97,16 @@ async def finish(database, settings, user_id: int, session_id: str, ticks: int, 
         today = settings.today()
         used = await db.one("SELECT CAST(COALESCE(SUM(reward), 0) AS INT) AS s FROM scores "
                             "WHERE user_id = :u AND game = :g AND day = :d", u=user_id, g=game["slug"], d=today)
-        earned = result["score"] // game["unit_size"] * game["unit_reward"]
+        earned = score // game["unit_size"] * game["unit_reward"]
         reward = max(0, min(earned, game["daily_limit"] - used["s"]))
         await db.all("INSERT INTO scores (session_id, user_id, game, score, reward, day) "
                      "VALUES (:sid, :u, :g, :score, :reward, :d)",
-                     sid=session_id, u=user_id, g=game["slug"], score=result["score"], reward=reward, d=today)
+                     sid=session_id, u=user_id, g=game["slug"], score=score, reward=reward, d=today)
         if reward:
             balance = await wallet.change_balance(db, user_id, reward, "game", f"game:{session_id}", game["title"])
         else:
             balance = (await wallet.lock_user(db, user_id))["balance"]
         best = await db.one("SELECT MAX(score) AS m FROM scores WHERE user_id = :u AND game = :g",
                             u=user_id, g=game["slug"])
-    return {"score": result["score"], "reward": reward, "balance": balance, "best": best["m"],
+    return {"score": score, "reward": reward, "balance": balance, "best": best["m"],
             "limit_reached": reward < earned}

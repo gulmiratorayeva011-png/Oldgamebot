@@ -64,7 +64,8 @@ async def commands(message: Message, command: CommandObject, database, settings,
 async def photo(message: Message, database, settings, telegram):
     ctx = make_context(database, settings, telegram)
     largest = message.photo[-1]
-    replies = await flow.photo(ctx, tg_dict(message.from_user), largest.file_id, largest.file_unique_id)
+    replies = await flow.photo(ctx, tg_dict(message.from_user), largest.file_id, largest.file_unique_id,
+                               message.caption or "")
     await deliver(telegram, message.chat.id, replies)
 
 

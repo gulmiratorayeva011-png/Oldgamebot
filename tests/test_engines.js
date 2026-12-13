@@ -3,7 +3,7 @@ const assert = require('assert');
 const replay = require('../games/verify.js');
 const play = require('./bots.js');
 
-for (const slug of ['tetris', 'flappy', 'snake', '2048', 'pong', 'breakout', 'memory']) {
+for (const slug of ['tetris', 'flappy', 'snake', '2048', 'pong', 'breakout', 'memory', 'galaxy', 'racer', 'jumper', 'stack']) {
   let best = 0, games = 0;
   for (let seed = 1; seed <= 15; seed++) {
     const run = play(slug, seed, 20000);

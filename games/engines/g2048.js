@@ -38,14 +38,17 @@
     };
     s.cells = () => g.slice();
     s.draw = function (c) {
-      G.rect(c, 0, 0, G.W, G.H, '#0b0f0d'); G.rect(c, 12, 102, 336, 336, '#1c2420');
-      const col = { 0:'#28332e',2:'#2f4a3c',4:'#2f5f46',8:'#1f7a4d',16:'#179a58',32:'#16b364',64:'#4ade80',128:'#a3e635',256:'#eab308',512:'#f59e0b',1024:'#f97316',2048:'#ef4444' };
+      G.bg(c, '#1c1917', '#292524');
+      G.glow(c, '#f59e0b', 20, () => G.text(c, '2048', G.W / 2, 52, 44, '#fbbf24'));
+      G.round(c, 12, 102, 336, 336, 16, '#44403c');
+      const col = { 2:'#78716c',4:'#a8a29e',8:'#fb923c',16:'#f97316',32:'#ef4444',64:'#dc2626',128:'#eab308',256:'#84cc16',512:'#10b981',1024:'#06b6d4',2048:'#8b5cf6' };
       g.forEach((v, i) => {
         const x = 20 + (i % 4) * 82, y = 110 + Math.floor(i / 4) * 82;
-        G.rect(c, x, y, 74, 74, col[v] || '#a855f7');
-        if (v) G.text(c, String(v), x + 37, y + 37, v > 999 ? 22 : 28);
+        if (!v) return G.round(c, x, y, 74, 74, 12, '#57534e');
+        G.glow(c, col[v] || '#ec4899', v >= 128 ? 16 : 0, () => G.block(c, x, y, 74, 74, 12, col[v] || '#ec4899'));
+        G.text(c, String(v), x + 37, y + 39, v > 999 ? 24 : 32);
       });
-      G.text(c, G.t('Suring yoki tugmalarni bosing'), G.W / 2, 480, 15, '#9ca3af');
+      G.text(c, G.t('Suring yoki tugmalarni bosing'), G.W / 2, 480, 15, '#d6d3d1');
     };
     return s;
   };

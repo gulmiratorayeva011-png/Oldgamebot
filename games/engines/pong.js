@@ -33,11 +33,14 @@
     };
     s.ball = () => [x, y];
     s.draw = function (c) {
-      G.rect(c, 0, 0, G.W, G.H, '#0b0f0d');
-      for (let i = 0; i < 360; i += 24) G.rect(c, i + 6, 269, 12, 2, '#374151');
-      G.text(c, String(s.lost), 30, 240, 30, '#f87171'); G.text(c, String(s.score), 30, 300, 30, '#4ade80');
-      G.rect(c, ax - PW / 2, AY - 9, PW, 9, '#f87171'); G.rect(c, px - PW / 2, PY, PW, 9, '#4ade80');
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
+      G.bg(c, '#1a0b2e', '#06121f');
+      for (let i = 0; i < 360; i += 24) G.round(c, i + 6, 268, 12, 4, 2, 'rgba(255,255,255,.25)');
+      c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 3; c.beginPath(); c.arc(180, 270, 56, 0, Math.PI * 2); c.stroke();
+      G.text(c, String(s.lost), 34, 232, 38, '#fb7185'); G.text(c, String(s.score), 34, 310, 38, '#34d399');
+      G.glow(c, '#fb7185', 18, () => G.round(c, ax - PW / 2, AY - 10, PW, 11, 5, '#fb7185'));
+      G.glow(c, '#34d399', 18, () => G.round(c, px - PW / 2, PY, PW, 11, 5, '#34d399'));
+      if (pause <= 0) for (let k = 3; k > 0; k--) G.circle(c, x - vx * k * 2, y - vy * k * 2, R - k, 'rgba(56,189,248,' + (0.35 - k * 0.08) + ')');
+      G.glow(c, '#38bdf8', 22, () => G.circle(c, x, y, R, '#e0f2fe'));
     };
     return s;
   };

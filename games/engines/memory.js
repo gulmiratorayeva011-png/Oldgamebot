@@ -32,12 +32,14 @@
       return c >= 0 && c < 4 && r >= 0 && r < 4 ? r * 4 + c : -1;
     };
     s.draw = function (c) {
-      G.rect(c, 0, 0, G.W, G.H, '#0b0f0d');
-      G.text(c, G.t('Vaqt') + ': ' + Math.ceil((LIMIT - s.tick) / 60), 90, 50, 20); G.text(c, G.t('Yurish') + ': ' + s.moves, 270, 50, 20);
+      G.bg(c, '#3b0764', '#0f172a');
+      G.round(c, 20, 30, 150, 42, 21, 'rgba(255,255,255,.1)'); G.round(c, 190, 30, 150, 42, 21, 'rgba(255,255,255,.1)');
+      G.text(c, '⏱ ' + G.t('Vaqt') + ': ' + Math.ceil((LIMIT - s.tick) / 60), 95, 52, 17); G.text(c, G.t('Yurish') + ': ' + s.moves, 265, 52, 17);
       for (let k = 0; k < 16; k++) {
         const x = 14 + (k % 4) * 84, y = 100 + Math.floor(k / 4) * 94, up = found[k] || open.indexOf(k) >= 0;
-        G.rect(c, x, y, 76, 86, found[k] ? '#14532d' : up ? '#374151' : '#1f9d55');
-        G.text(c, up ? ICONS[cards[k]] : '?', x + 38, y + 43, up ? 38 : 30);
+        G.glow(c, found[k] ? '#22c55e' : '#000', found[k] ? 16 : 6, () => G.block(c, x, y, 76, 86, 14,
+          found[k] ? '#16a34a' : up ? '#f8fafc' : G.lin(c, x, y, x + 76, y + 86, '#8b5cf6', '#ec4899')));
+        G.text(c, up ? ICONS[cards[k]] : '✦', x + 38, y + 45, up ? 38 : 28);
       }
     };
     return s;

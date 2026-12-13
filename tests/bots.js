@@ -11,6 +11,10 @@ function policy(slug, g, t, r) {
   }
   if (slug === 'pong' || slug === 'breakout') return [100 + Math.round(Math.max(0, Math.min(360, g.ball()[0] + 25 * Math.sin(t / 37))))];
   if (slug === 'memory') return t % 25 === 0 ? [100 + Math.floor(r() * 16)] : [];
+  if (slug === 'galaxy') { const e = g.target(); return [100 + Math.round(e === null ? 180 : e)]; }
+  if (slug === 'jumper') return [100 + Math.round(g.target())];
+  if (slug === 'racer') { const d = g.advice(); return d && t % 4 === 0 ? [d] : []; }
+  if (slug === 'stack') return g.aligned() && t % 3 === 0 ? [5] : [];
   return t % 7 === 0 ? [1 + Math.floor(r() * (slug === 'tetris' ? 6 : 4))] : [];
 }
 
@@ -52,7 +56,7 @@ function play(slug, seed, maxTicks) {
   let t = 0, last = null;
   for (; t < maxTicks && !g.over; t++) {
     let now = policy(slug, g, t, r);
-    if (slug === 'pong' || slug === 'breakout') { if (now[0] === last) now = []; else last = now[0]; }
+    if (slug === 'pong' || slug === 'breakout' || slug === 'galaxy' || slug === 'jumper') { if (now[0] === last) now = []; else last = now[0]; }
     for (const c of now) inputs.push([t, c]);
     g.step(now);
   }

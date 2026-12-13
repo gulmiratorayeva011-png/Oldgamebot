@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const dir = path.join(__dirname, 'engines');
-for (const f of ['common', 'flappy', 'snake', 'tetris', 'g2048', 'pong', 'breakout', 'memory']) require(path.join(dir, f + '.js'));
+for (const f of ['common', 'flappy', 'snake', 'tetris', 'g2048', 'pong', 'breakout', 'memory', 'galaxy', 'racer', 'jumper', 'stack']) require(path.join(dir, f + '.js'));
 const MAX_TICKS = 60 * 60 * 30, MAX_INPUTS = 60000;
 
 function replay(d) {

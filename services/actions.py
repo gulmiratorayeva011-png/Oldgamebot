@@ -47,9 +47,25 @@ async def create_order(ctx, user_id: int, kind, stars, username, request_id) -> 
         order = await shop.create(db, user_id, kind, stars, username, request_id)
         team = await staff(db, ctx.settings, "orders")
     for admin_id in team:
-        await ctx.telegram.send(admin_id, f"🛒 Yangi buyurtma #{order['id']}: {shop.title(order)} → "
-                                          f"@{order['target_username']}", html=False)
+        await ctx.telegram.send(admin_id, order_card(order), buttons=order_buttons(order), html=False)
     return order
+
+
+def order_card(order: dict) -> str:
+    return (f"🛒 Buyurtma #{order['id']}\n🎁 {shop.title(order)}\n👤 @{order['target_username']}\n"
+            f"🆔 {order['user_id']}\n💰 {order['price']} achko\n📌 Holat: {shop.STATUSES[order['status']]}")
+
+
+def order_buttons(order: dict) -> list | None:
+    """Admin botning o'zida bosadigan tugmalar."""
+    allowed = shop.TRANSITIONS.get(order["status"], set())
+    if not allowed:
+        return None
+    oid = order["id"]
+    row = [("✅ Bajarildi", "cb", f"ord:ask:done:{oid}", "success")]
+    if "processing" in allowed:
+        row.append(("⏳ Kutilmoqda", "cb", f"ord:processing:{oid}", "primary"))
+    return [row, [("❌ Rad etildi", "cb", f"ord:ask:cancelled:{oid}", "danger")]]
 
 
 def mask(username: str) -> str:

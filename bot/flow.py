@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from html import escape
 from urllib.parse import quote
 
-from services import actions, admin, games, promo, shop, users, wallet
+from bot import panel
+from services import actions, admin, chatgames, games, promo, shop, users, wallet
 from services.errors import AppError
 from services.i18n import GUIDE, LANGS, THEMES, T, tr, variants
 
@@ -13,6 +14,10 @@ MENU = [["🎮 O'yinlar", "👤 Profil"], ["🛍 Do'kon", "💳 Achko sotib olis
         ["🎁 Promokod", "🆘 Support"], ["📖 Qo'llanma", "⚙️ Til va rang"]]
 ACTIONS = dict(zip([label for row in MENU for label in row],
                    ["games", "profile", "shop", "buy", "top", "referral", "promo", "support", "guide", "settings"]))
+ACTIONS["⚙️ Admin"] = "admin"
+# Pastki tugmalar rangi (primary - ko'k, success - yashil, danger - qizil).
+MENU_STYLES = [["success", "primary"], ["danger", "success"], ["primary", "success"],
+               ["danger", "primary"], ["success", "danger"]]
 COMMANDS = {"profile": "profile", "balance": "balance", "games": "games", "top": "top", "referral": "referral",
             "shop": "shop", "help": "guide", "guide": "guide", "buy": "buy", "support": "support",
             "lang": "settings", "promo": "promo", "admin": "admin"}
@@ -40,8 +45,31 @@ def app_url(ctx, tab: str = "home") -> str:
     return f"{ctx.settings.webapp_url}/app/?tab={tab}"
 
 
-def menu(lang: str) -> list:
-    return [[tr(lang, label) for label in row] for row in MENU]
+def menu(lang: str, is_admin: bool = False) -> list:
+    rows = [[(tr(lang, label), style) for label, style in zip(row, styles)] for row, styles in zip(MENU, MENU_STYLES)]
+    if is_admin:
+        rows.append([(tr(lang, "⚙️ Admin"), "primary")])
+    return rows
+
+
+async def menu_for(ctx, user: dict) -> list:
+    async with ctx.database.tx() as db:
+        me = await admin.identity(db, ctx.settings, user["id"])
+    return menu(user["lang"] or "uz", me is not None)
+
+
+def style_of(button: tuple) -> str | None:
+    """Inline tugma rangi. To'rtinchi element berilsa o'sha ishlatiladi."""
+    if len(button) > 3:
+        return button[3]
+    label, kind, value = button[:3]
+    if value == "noop":
+        return None
+    if label.startswith(("✅", "📱", "✍️")):
+        return "success"
+    if label.startswith(("❌", "⏹", "⛔", "🗑")) or value == "cancel":
+        return "danger"
+    return "primary"
 
 
 def note(lang: str, row: dict) -> str:
@@ -87,7 +115,7 @@ async def gate(ctx, user: dict) -> list[Reply] | None:
 async def welcome(ctx, user: dict) -> list[Reply]:
     lang = user["lang"] or "uz"
     return [Reply(tr(lang, "👋 Salom, <b>{name}</b>!\n💰 Balans: <b>{balance}</b> achko\n\nPastdagi menyudan tanlang.",
-                     name=escape(user["first_name"]), balance=num(user["balance"])), menu=menu(lang)),
+                     name=escape(user["first_name"]), balance=num(user["balance"])), menu=await menu_for(ctx, user)),
             Reply("✨", [[(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx))]])]
 
 
@@ -115,11 +143,7 @@ async def screen(ctx, user: dict, name: str) -> list[Reply]:
         await set_state(ctx, uid, "support")
         return [Reply(tr(lang, "🆘 Savolingizni bitta xabar qilib yozing:"), [[(tr(lang, "Bekor qilish"), "cb", "cancel")]])]
     if name == "admin":
-        async with ctx.database.tx() as db:
-            me = await admin.identity(db, ctx.settings, uid)
-        if not me:
-            return [Reply("Ruxsat yo'q.")]
-        return [Reply(f"Rolingiz: {me['role']}", [[("⚙️ Admin panel", "app", f"{ctx.settings.webapp_url}/admin/")]])]
+        return await panel.home(ctx, uid)
 
     blocked = await gate(ctx, user)
     if blocked:
@@ -141,11 +165,13 @@ async def screen(ctx, user: dict, name: str) -> list[Reply]:
                                  [(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx, "profile"))]])]
         if name == "games":
             items = await games.catalog(db, ctx.settings, uid)
-            lines = [tr(lang, "{icon} {title}: bugun {today}/{limit}, rekord {best}", icon=g["icon"], title=g["title"],
-                        today=g["today"], limit=g["daily_limit"], best=g["best"]) for g in items]
-            head = tr(lang, "🎮 <b>O'yinlar</b>\nBarcha o'yinlar ilovada. 2048 ni shu chatda ham o'ynash mumkin.")
+            lines = [tr(lang, "{icon} {title}: bugun {today}/{limit}, rekord {best}", icon=g["icon"],
+                        title=tr(lang, g["title"]), today=g["today"], limit=g["daily_limit"], best=g["best"]) for g in items]
+            head = tr(lang, "🎮 <b>O'yinlar</b>\n👇 Chatda o'ynaladiganlar pastdagi tugmalarda, qolganlari ilovada.")
             return [Reply(head + "\n\n" + "\n".join(lines),
-                          [[(tr(lang, "🔢 2048 ni chatda o'ynash"), "cb", "g:new")],
+                          [[("🔢 2048", "cb", "g:new", "success"),
+                            ("💣 " + tr(lang, "Minalar"), "cb", "mg:new:mines", "danger")],
+                           [("⭕ " + tr(lang, "X-O"), "cb", "mg:new:xo", "primary")],
                            [(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx, "games"))]])]
         if name in ("top", "topref"):
             rows = await (users.top_balance(db, 10) if name == "top" else users.top_referrals(db, 10))
@@ -184,12 +210,15 @@ async def screen(ctx, user: dict, name: str) -> list[Reply]:
             lines = [f"#{o['id']} · {escape(tr(lang, shop.title(o)))} · @{escape(o['target_username'])} · "
                      f"{tr(lang, shop.STATUSES[o['status']])}" for o in rows[:15]]
             return [Reply("\n".join(lines) or tr(lang, "Hozircha bo'sh."))]
-    return [Reply(tr(lang, "Menyudan tanlang."), menu=menu(lang))]
+    return [Reply(tr(lang, "Menyudan tanlang."), menu=await menu_for(ctx, user))]
 
 
 # ---------------- 2048 chatda ----------------
 def board(lang: str, sid: str, score: int, cells: list) -> Reply:
-    rows = [[(str(v) if v else "·", "cb", "noop") for v in cells[i:i + 4]] for i in range(0, 16, 4)]
+    def tile(v):
+        return (str(v) if v else "·", "cb", "noop",
+                None if not v else "primary" if v < 16 else "success" if v < 128 else "danger")
+    rows = [[tile(v) for v in cells[i:i + 4]] for i in range(0, 16, 4)]
     rows.append([(ARROWS[3], "cb", f"g:m:{sid}:3")])
     rows.append([(ARROWS[d], "cb", f"g:m:{sid}:{d}") for d in (1, 4, 2)])
     rows.append([(tr(lang, "⏹ Yakunlash"), "cb", f"g:end:{sid}")])
@@ -234,7 +263,110 @@ async def game_2048(ctx, user: dict, data: str) -> list[Reply]:
     return [Reply(text, [[(tr(lang, "↻ Qayta boshlash"), "cb", "g:new")]], edit=True)]
 
 
+# ---------------- Minalar va X-O ----------------
+def chat_board(lang: str, game: str, sid: str, state: dict) -> Reply:
+    if game == "xo":
+        marks = {0: ("·", None), 1: ("❌", "primary"), 2: ("⭕", "danger")}
+        rows = [[(marks[v][0], "cb", f"mg:{sid}:{i + j}", marks[v][1]) for j, v in enumerate(state["cells"][i:i + 3])]
+                for i in range(0, 9, 3)]
+        text = tr(lang, "⭕ <b>X-O</b>\nSiz ❌, bot ⭕. Yutsangiz achko olasiz.")
+    else:
+        def cell(k):
+            if k in state["open"]:
+                n = chatgames.near(state, k)
+                return (str(n) if n else "▫️", "cb", "noop", "success" if not n else "primary")
+            if state["over"] and k in state["mines"]:
+                return ("💣", "cb", "noop", "danger")
+            return ("⬜", "cb", "noop" if state["over"] else f"mg:{sid}:{k}", None)
+        size = chatgames.SIZE
+        rows = [[cell(y * size + x) for x in range(size)] for y in range(size)]
+        text = tr(lang, "💣 <b>Minalar</b>\nKatakni oching, minaga tushmang. Ochildi: <b>{score}</b>/{total}",
+                  score=len(state["open"]), total=chatgames.SAFE)
+    return Reply(text, rows, edit=True)
+
+
+async def chat_game(ctx, user: dict, data: str) -> list[Reply]:
+    uid, lang = user["id"], user["lang"] or "uz"
+    await users.require_subscription(ctx.database, ctx.telegram, uid)
+    parts = data.split(":")
+    if parts[1] == "new":
+        game = parts[2]
+        if game not in ("mines", "xo"):
+            return []
+        state = chatgames.new(game)
+        async with ctx.database.tx() as db:
+            session = await games.start(db, ctx.settings, uid, game)
+            await db.all("UPDATE game_sessions SET chat_inputs = :v WHERE id = :i",
+                         v=json.dumps(state), i=session["session"])
+        sid = session["session"]
+        reply = chat_board(lang, game, sid, state)
+        reply.edit = False
+        reply.buttons.append([(tr(lang, "⏹ Yakunlash"), "cb", f"mg:{sid}:end")])
+        return [reply]
+    sid, move = parts[1], parts[2]
+    async with ctx.database.tx() as db:
+        session = await db.one("SELECT * FROM game_sessions WHERE id = :i AND user_id = :u", i=sid, u=uid)
+    if not session or session["game"] not in ("mines", "xo") or session["chat_inputs"] is None:
+        raise AppError("Seans topilmadi.")
+    if session["status"] != "started":
+        raise AppError("Bu seans allaqachon yakunlangan.")
+    game, state = session["game"], json.loads(session["chat_inputs"])
+    if move != "end":
+        if not move.isdigit() or not chatgames.press(game, state, int(move)):
+            return []
+        async with ctx.database.tx() as db:
+            saved = await db.one("UPDATE game_sessions SET chat_inputs = :v WHERE id = :i AND chat_inputs = :old "
+                                 "RETURNING id", v=json.dumps(state), i=sid, old=session["chat_inputs"])
+        if not saved:        # bir vaqtda ikki marta bosildi
+            return []
+        if not state["over"]:
+            reply = chat_board(lang, game, sid, state)
+            reply.buttons.append([(tr(lang, "⏹ Yakunlash"), "cb", f"mg:{sid}:end")])
+            return [reply]
+    result = await games.award(ctx.database, ctx.settings, uid, session, chatgames.score(game, state))
+    outcome = {"win": "🎉 Yutdingiz!", "lose": "💥 Mina!" if game == "mines" else "😅 Bot yutdi.", "draw": "🤝 Durang."}
+    text = tr(lang, "🏁 O'yin tugadi. Natija: <b>{score}</b>\nMukofot: +{reward} achko\nBalans: {balance}",
+              score=num(result["score"]), reward=num(result["reward"]), balance=num(result["balance"]))
+    if state["over"]:
+        text = tr(lang, outcome[state["over"]]) + "\n" + text
+    reply = chat_board(lang, game, sid, {**state, "over": state["over"] or "stop"})
+    reply.buttons = [[(b[0], "cb", "noop", b[3]) for b in row] for row in reply.buttons]
+    reply.buttons.append([(tr(lang, "↻ Qayta boshlash"), "cb", f"mg:new:{game}", "success")])
+    reply.text = text
+    return [reply]
+
+
 # ---------------- kiruvchi hodisalar ----------------
+async def order_button(ctx, uid: int, value: str) -> list[Reply]:
+    """Buyurtmani botning o'zida boshqarish. ask - tasdiqlash so'rash, keep - ortga."""
+    await actions.require_perm(ctx, uid, "orders")
+    parts = value.split(":")
+    action, oid = parts[0], int(parts[-1])
+    status = parts[1] if action == "ask" else action
+    error = None
+    if action in ("done", "cancelled", "processing"):
+        try:
+            result = await actions.set_order_status(ctx, uid, oid, action)
+            if result["channel"] is False:
+                error = "Saqlandi, lekin buyurtma kanaliga yuborilmadi. Bot kanalda adminligini tekshiring."
+        except AppError as exc:
+            error = exc.message
+    async with ctx.database.tx() as db:
+        order = await db.one("SELECT * FROM orders WHERE id = :i", i=oid)
+    if not order:
+        raise AppError("Buyurtma topilmadi.", 404)
+    buttons = actions.order_buttons(order)
+    if action == "ask" and buttons and status in ("done", "cancelled"):
+        question = "✅ Bajarildi deb belgilansinmi?" if status == "done" else "❌ Rad etilsinmi? Achko qaytariladi."
+        buttons = [[("Ha", "cb", f"ord:{status}:{oid}", "success" if status == "done" else "danger"),
+                    ("Yo'q", "cb", f"ord:keep:{oid}", "primary")]]
+        return [Reply(escape(actions.order_card(order)) + "\n\n" + question, buttons, edit=True)]
+    replies = [Reply(escape(actions.order_card(order)), buttons, edit=True)]
+    if error:
+        replies.append(Reply(alert=error))
+    return replies
+
+
 def _guard(func):
     async def wrapper(ctx, tg: dict, *args) -> list[Reply]:
         user = await register(ctx, tg)
@@ -261,6 +393,8 @@ async def text(ctx, user: dict, message: str) -> list[Reply]:
         if message in variants(label):
             await set_state(ctx, uid, "")
             return await screen(ctx, user, name)
+    if state.startswith("adm:"):
+        return await panel.on_text(ctx, uid, state, message)
     if state == "support":
         await actions.support_send(ctx, uid, message)
         await set_state(ctx, uid, "")
@@ -282,12 +416,14 @@ async def text(ctx, user: dict, message: str) -> list[Reply]:
         order = await actions.create_order(ctx, uid, kind, int(stars), message, request_id)
         await set_state(ctx, uid, "")
         return [Reply(tr(lang, "✅ Buyurtma #{id} qabul qilindi. Bajarilganda xabar beramiz.", id=order["id"]))]
-    return [Reply(tr(lang, "Menyudan tanlang."), menu=menu(lang))]
+    return [Reply(tr(lang, "Menyudan tanlang."), menu=await menu_for(ctx, user))]
 
 
 @_guard
-async def photo(ctx, user: dict, file_id: str, unique_id: str) -> list[Reply]:
+async def photo(ctx, user: dict, file_id: str, unique_id: str, caption: str = "") -> list[Reply]:
     uid, lang = user["id"], user["lang"] or "uz"
+    if user["state"] == "adm:cast":
+        return await panel.on_text(ctx, uid, user["state"], caption, file_id)
     async with ctx.database.tx() as db:
         waiting = await db.one("SELECT id FROM topups WHERE user_id = :u AND status = 'waiting'", u=uid)
         me = await admin.identity(db, ctx.settings, uid)
@@ -316,11 +452,19 @@ async def callback(ctx, user: dict, data: str) -> list[Reply]:
         return [Reply(tr(lang, "✅ Obuna tasdiqlandi."), edit=True)] + await welcome(ctx, user)
     if data == "cancel":
         await set_state(ctx, uid, "")
+        async with ctx.database.tx() as db:
+            await db.all("UPDATE users SET draft = '' WHERE id = :i", i=uid)
         return [Reply(tr(lang, "Bekor qilindi."), edit=True)]
     if data in ("history", "orders", "top", "topref"):
         return await screen(ctx, user, data)
     if data.startswith("g:"):
         return await game_2048(ctx, user, data)
+    if data.startswith("mg:"):
+        return await chat_game(ctx, user, data)
+    if kind == "a" and value:
+        return await panel.callback(ctx, uid, data)
+    if kind == "ord":
+        return await order_button(ctx, uid, value)
     if kind == "buy":
         product, _, stars = value.partition(":")
         if product not in ("stars", "premium") or not stars.isdigit():

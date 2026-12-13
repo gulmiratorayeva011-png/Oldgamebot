@@ -1,16 +1,16 @@
 # 🎮 Telegram Game & Reward Bot
 
-7 ta o'yin, achko tizimi, Stars/Premium buyurtmalari, achko sotib olish, referal, reyting, promokod, support,
+13 ta o'yin, rangli tugmalar, botning o'zida admin panel, achko tizimi, Stars/Premium buyurtmalari, achko sotib olish, referal, reyting, promokod, support,
 buyurtma kanali, majburiy obuna, 3 til (uz/ru/en), 6 rang mavzusi va admin panel.
 
 ## Yangilash (bot allaqachon Railway'da ishlayotgan bo'lsa)
-`gamebot-v2.zip` ni Codespaces'ga yuklang va terminalda:
+`gamebot-v3.zip` ni Codespaces'ga yuklang va terminalda:
 
 ```bash
-unzip -o gamebot-v2.zip && rm gamebot-v2.zip && git add -A && git commit -m "v2" && git push
+unzip -o gamebot-v3.zip && rm gamebot-v3.zip && git add -A && git commit -m "v3" && git push
 ```
 
-Railway o'zi qayta deploy qiladi. Baza saqlanadi (`002` migratsiyasi yangi ustun va jadvallarni qo'shadi).
+Railway o'zi qayta deploy qiladi. Baza saqlanadi (`002` va `003` migratsiyalari yangi ustun, jadval va o'yinlarni qo'shadi).
 Variables o'zgarmaydi. Keyin botga `/start` yuboring.
 
 ## Yangilanishdan keyin sozlash (Super Admin)
@@ -60,7 +60,7 @@ jobs:
 ```
 
 3. **Commit changes**.
-4. **Add file → Upload files** → `gamebot-v2.zip` → **Commit changes**.
+4. **Add file → Upload files** → `gamebot-v3.zip` → **Commit changes**.
 5. **Actions** bo'limida yashil belgi chiqishini kuting (1 daqiqacha), keyin **Code** sahifasini yangilang.
    `Dockerfile`, `main.py`, `start.sh` ko'rinsa, tayyor.
 
@@ -98,7 +98,14 @@ Faqat **bitta nusxa (1 replica)** ishlating va shu token bilan boshqa joyda botn
 Settings → Deploy → **Custom Start Command** bo'sh bo'lsin yoki `sh start.sh` bo'lsin.
 
 ## 4. Admin panel
-`/admin` → **Admin panel** tugmasi (Telegram ichida ochiladi).
+`/admin` (yoki pastdagi **⚙️ Admin** tugmasi) → panel botning o'zida ochiladi: statistika, buyurtmalar,
+to'lovlar, support, foydalanuvchilar, xabar yuborish, promokod, kanallar, o'yinlar, adminlar, sozlamalar,
+jurnal, backup. **Web admin panel** tugmasi Mini App ko'rinishini ochadi.
+
+Yangi buyurtma kelganda adminga **✅ Bajarildi / ⏳ Kutilmoqda / ❌ Rad etildi** tugmalari bilan xabar boradi.
+Rad etilsa achko foydalanuvchiga qaytadi.
+
+Tugma ranglari (ko'k, yashil, qizil) faqat yangi Telegram versiyalarida ko'rinadi.
 
 | Rol | Standart ruxsatlar |
 |---|---|
@@ -123,8 +130,14 @@ Har bir adminning ruxsatini alohida belgilash mumkin.
 | Ping Pong | 1 ochko = 3 | 300 |
 | Breakout | 5 blok = 2 | 400 |
 | Memory | 1 juftlik = 2 | 160 |
+| Galaktika | 1 dushman = 1 | 400 |
+| Poyga | 1 mashina = 2 | 400 |
+| Sakrash | 5 pog'ona = 2 | 400 |
+| Minora | 1 qavat = 2 | 300 |
+| Minalar (chatda) | 1 katak = 2 | 200 |
+| X-O (chatda) | 1 yutuq = 20 | 200 |
 
-Bir foydalanuvchi o'yinlardan kuniga ko'pi bilan 2860 achko oladi.
+Bir foydalanuvchi o'yinlardan kuniga ko'pi bilan 4760 achko oladi.
 
 ## 6. Do'kon
 1 Stars = 5000 achko. Paketlar: 50, 100, 200, 300, 500, 1000. 1 oylik Premium = 1 500 000.
