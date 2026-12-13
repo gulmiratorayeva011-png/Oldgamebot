@@ -1,15 +1,19 @@
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from aiogram.types import (InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup,
+                           WebAppInfo)
 
 
-def app_button(settings, text: str, tab: str = "home") -> list:
-    return [InlineKeyboardButton(text=text, web_app=WebAppInfo(url=f"{settings.webapp_url}/app/?tab={tab}"))]
+def _button(label: str, kind: str, value: str) -> InlineKeyboardButton:
+    if kind == "app":
+        return InlineKeyboardButton(text=label, web_app=WebAppInfo(url=value))
+    if kind == "url":
+        return InlineKeyboardButton(text=label, url=value)
+    return InlineKeyboardButton(text=label, callback_data=value)
 
 
-def markup(*rows) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=list(rows))
+def inline(rows: list) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[_button(*b) for b in row] for row in rows])
 
 
-def subscribe(channels: list) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=f"📢 {c['title']}", url=c["url"])] for c in channels]
-    rows.append([InlineKeyboardButton(text="✅ Obuna bo'ldim", callback_data="check_sub")])
-    return markup(*rows)
+def reply(rows: list) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(keyboard=[[KeyboardButton(text=t) for t in row] for row in rows],
+                               resize_keyboard=True, is_persistent=True)

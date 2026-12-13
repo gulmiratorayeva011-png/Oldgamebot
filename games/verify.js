@@ -24,7 +24,7 @@ function replay(d) {
     if (now.length > 8) throw new Error('too many inputs');
     game.step(now);
   }
-  return { score: game.score, ticks: t, over: game.over };
+  return { score: game.score, ticks: t, over: game.over, cells: game.cells ? game.cells() : null };
 }
 module.exports = replay;
 

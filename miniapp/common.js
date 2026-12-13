@@ -12,11 +12,12 @@ async function api(path, method, body) {
   try {
     res = await fetch(path, { method: method || 'GET', body: body ? JSON.stringify(body) : undefined,
       headers: { 'Authorization': 'tma ' + ((tg && tg.initData) || ''), 'Content-Type': 'application/json' } });
-  } catch (e) { throw new Error('Internet aloqasini tekshiring.'); }
-  const data = await res.json().catch(() => ({ error: 'Server xatosi.' }));
-  if (!res.ok) { const err = new Error(data.error || 'Xatolik'); err.data = data; throw err; }
+  } catch (e) { throw new Error(tr_('Internet aloqasini tekshiring.')); }
+  const data = await res.json().catch(() => ({ error: tr_('Server xatosi.') }));
+  if (!res.ok) { const err = new Error(data.error || tr_('Xatolik')); err.data = data; throw err; }
   return data;
 }
+const tr_ = k => (typeof T === 'function' ? T(k) : k);   // admin panel tarjimasiz
 let toastTimer;
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.style.display = 'block';

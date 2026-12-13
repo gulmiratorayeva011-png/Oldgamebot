@@ -6,7 +6,7 @@ from services.security import RateLimiter
 
 class Throttle(BaseMiddleware):
     def __init__(self):
-        self.limiter = RateLimiter(20, 30)
+        self.limiter = RateLimiter(60, 30)
 
     async def __call__(self, handler, event, data):
         user = data.get("event_from_user")

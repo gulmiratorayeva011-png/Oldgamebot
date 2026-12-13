@@ -33,7 +33,7 @@
     };
     s.draw = function (c) {
       G.rect(c, 0, 0, G.W, G.H, '#0b0f0d');
-      G.text(c, 'Vaqt: ' + Math.ceil((LIMIT - s.tick) / 60), 90, 50, 20); G.text(c, 'Yurish: ' + s.moves, 270, 50, 20);
+      G.text(c, G.t('Vaqt') + ': ' + Math.ceil((LIMIT - s.tick) / 60), 90, 50, 20); G.text(c, G.t('Yurish') + ': ' + s.moves, 270, 50, 20);
       for (let k = 0; k < 16; k++) {
         const x = 14 + (k % 4) * 84, y = 100 + Math.floor(k / 4) * 94, up = found[k] || open.indexOf(k) >= 0;
         G.rect(c, x, y, 76, 86, found[k] ? '#14532d' : up ? '#374151' : '#1f9d55');

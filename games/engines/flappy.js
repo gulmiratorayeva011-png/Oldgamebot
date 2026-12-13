@@ -37,7 +37,7 @@
       c.fillStyle = '#fff'; c.beginPath(); c.arc(BIRD_X + 6, s.y - 5, 5, 0, Math.PI * 2); c.fill();
       G.rect(c, BIRD_X + 7, s.y - 6, 3, 3, '#000'); G.rect(c, BIRD_X + 8, s.y + 1, 12, 6, '#f75a2e');
       G.text(c, String(s.score), G.W / 2, 50, 40);
-      if (!s.started) G.text(c, 'Uchish uchun bosing', G.W / 2, 330, 20, '#333');
+      if (!s.started) G.text(c, G.t('Uchish uchun bosing'), G.W / 2, 330, 20, '#333');
     };
     return s;
   };

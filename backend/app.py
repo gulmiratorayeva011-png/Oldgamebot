@@ -40,6 +40,7 @@ async def lifespan(app: FastAPI):
     database = Database(settings.database_url)
     bot = create_bot(settings)
     telegram = Telegram(bot)
+    telegram.webapp_url = settings.webapp_url
     telegram.bot_username = (await bot.get_me()).username
     ctx = api.Context(database, settings, telegram, RateLimiter(120, 60))
     app.state.ctx = ctx
@@ -59,6 +60,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def no_stale_cache(request: Request, call_next):
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.get("/health")

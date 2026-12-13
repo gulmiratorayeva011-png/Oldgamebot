@@ -36,6 +36,7 @@
       s.tick++;
       for (const i of inputs) if (i >= 1 && i <= 4 && !s.over && move(i)) { add(); if (stuck()) { s.over = true; s.events.push('over'); } }
     };
+    s.cells = () => g.slice();
     s.draw = function (c) {
       G.rect(c, 0, 0, G.W, G.H, '#0b0f0d'); G.rect(c, 12, 102, 336, 336, '#1c2420');
       const col = { 0:'#28332e',2:'#2f4a3c',4:'#2f5f46',8:'#1f7a4d',16:'#179a58',32:'#16b364',64:'#4ade80',128:'#a3e635',256:'#eab308',512:'#f59e0b',1024:'#f97316',2048:'#ef4444' };
@@ -44,7 +45,7 @@
         G.rect(c, x, y, 74, 74, col[v] || '#a855f7');
         if (v) G.text(c, String(v), x + 37, y + 37, v > 999 ? 22 : 28);
       });
-      G.text(c, 'Suring yoki tugmalarni bosing', G.W / 2, 480, 15, '#9ca3af');
+      G.text(c, G.t('Suring yoki tugmalarni bosing'), G.W / 2, 480, 15, '#9ca3af');
     };
     return s;
   };

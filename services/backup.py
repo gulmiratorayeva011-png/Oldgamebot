@@ -4,8 +4,9 @@ import json
 from datetime import date, datetime
 
 TABLES = ("users", "admins", "games", "game_sessions", "scores", "transactions", "orders", "referrals",
-          "promocodes", "promocode_uses", "channels", "settings", "broadcasts", "admin_logs")
-SERIALS = ("scores", "transactions", "orders", "promocodes", "channels", "broadcasts", "admin_logs")
+          "promocodes", "promocode_uses", "channels", "settings", "broadcasts", "admin_logs", "topups", "support_messages")
+SERIALS = ("scores", "transactions", "orders", "promocodes", "channels", "broadcasts", "admin_logs", "topups",
+           "support_messages")
 DATETIME_COLUMNS = {"created_at", "updated_at", "started_at", "finished_at", "expires_at"}
 DATE_COLUMNS = {"created_day", "day"}
 

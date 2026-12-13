@@ -5,7 +5,12 @@ import time
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
-from aiogram.types import BufferedInputFile, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import (BotCommand, BotCommandScopeChat, BufferedInputFile, InlineKeyboardButton,
+                           InlineKeyboardMarkup, MenuButtonWebApp, WebAppInfo)
+
+from bot import keyboards
+from bot.flow import COMMAND_LIST
+from services.i18n import tr
 
 log = logging.getLogger("telegram")
 MEMBER = {"member", "administrator", "creator"}
@@ -15,6 +20,7 @@ class Telegram:
     def __init__(self, bot: Bot):
         self.bot = bot
         self.bot_username = ""
+        self.webapp_url = ""
         self._cache: dict[tuple, float] = {}
 
     async def is_member(self, chat_id: str, user_id: int) -> bool:
@@ -39,8 +45,8 @@ class Telegram:
         return str(getattr(member.status, "value", member.status)) in {"administrator", "creator"}
 
     async def send(self, chat_id, text: str, photo: str = "", button_text: str = "",
-                   button_url: str = "", html: bool = True) -> bool:
-        markup = None
+                   button_url: str = "", html: bool = True, buttons: list | None = None) -> bool:
+        markup = keyboards.inline(buttons) if buttons else None
         if button_text and button_url:
             markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=button_text, url=button_url)]])
         extra = {} if html else {"parse_mode": None}
@@ -57,6 +63,17 @@ class Telegram:
                 log.info("Xabar yuborilmadi %s: %s", chat_id, exc)
                 return False
         return False
+
+    async def localize(self, user_id: int, lang: str) -> None:
+        """Buyruqlar va menyu tugmasini foydalanuvchi tiliga o'tkazadi."""
+        try:
+            await self.bot.set_my_commands([BotCommand(command=c, description=tr(lang, d)) for c, d in COMMAND_LIST],
+                                           scope=BotCommandScopeChat(chat_id=user_id))
+            if self.webapp_url:
+                await self.bot.set_chat_menu_button(chat_id=user_id, menu_button=MenuButtonWebApp(
+                    text=tr(lang, "O'ynash"), web_app=WebAppInfo(url=f"{self.webapp_url}/app/")))
+        except TelegramAPIError as exc:
+            log.info("Til sozlanmadi %s: %s", user_id, exc)
 
     async def send_file(self, chat_id: int, name: str, blob: bytes) -> bool:
         try:

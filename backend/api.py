@@ -4,7 +4,8 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from services import admin, broadcast, games, promo, shop, users, wallet
+from services import actions, admin, broadcast, games, promo, shop, users, wallet
+from services.i18n import LANGS, THEMES, tr
 from services.errors import AppError
 from services.security import RateLimiter, verify_init_data
 
@@ -50,6 +51,7 @@ def as_int(value, label="qiymat") -> int:
 
 async def dispatch(ctx: Context, method: str, path: str, headers: dict, body: dict, query: dict):
     """(status, javob) qaytaradi. Har bir so'rov initData bilan tekshiriladi."""
+    lang = "uz"
     try:
         for m, pattern, perm, func in ROUTES:
             match = re.fullmatch(re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", pattern), path)
@@ -62,6 +64,7 @@ async def dispatch(ctx: Context, method: str, path: str, headers: dict, body: di
             async with ctx.database.tx() as db:
                 user, _ = await users.upsert(db, ctx.settings, tg)
                 me = await admin.identity(db, ctx.settings, uid) if perm else None
+            lang = user["lang"] or "uz"
             if perm:
                 if not me or (perm == "super" and not me["super"]) or (
                         perm not in ("any", "super") and perm not in me["perms"]):
@@ -72,10 +75,10 @@ async def dispatch(ctx: Context, method: str, path: str, headers: dict, body: di
             return 200, await func(request)
         return 404, {"error": "Topilmadi."}
     except AppError as exc:
-        return exc.status, {"error": exc.message, **exc.extra}
+        return exc.status, {"error": tr(lang, exc.message), **exc.extra}
     except Exception:
         log.exception("API xatosi %s %s", method, path)
-        return 500, {"error": "Serverda xatolik. Keyinroq urinib ko'ring."}
+        return 500, {"error": tr(lang, "Serverda xatolik. Keyinroq urinib ko'ring.")}
 
 
 @dataclass
@@ -105,10 +108,12 @@ async def me(r: Request):
         user = await db.one("SELECT * FROM users WHERE id = :i", i=r.uid)
         identity = await admin.identity(db, r.ctx.settings, r.uid)
         return {
-            "user": {k: user[k] for k in ("id", "username", "first_name", "photo_url", "balance")},
+            "user": {k: user[k] for k in ("id", "username", "first_name", "photo_url", "balance", "lang", "theme")},
+            "referral_reward": int(await actions.setting(db, "referral_reward", "100")),
             "rank": await users.rank(db, r.uid),
             "referrals": await users.referral_stats(db, r.uid),
             "referral_link": f"https://t.me/{r.ctx.telegram.bot_username}?start=ref_{r.uid}",
+            "bot_link": f"https://t.me/{r.ctx.telegram.bot_username}",
             "channels": missing,
             "is_admin": identity is not None,
         }
@@ -160,13 +165,44 @@ async def shop_view(r: Request):
 
 @route("POST", "/api/orders")
 async def order_create(r: Request):
-    async with r.tx() as db:
-        order = await shop.create(db, r.uid, r.body.get("kind"), r.body.get("stars"),
-                                  r.body.get("username"), r.body.get("request_id"))
-    r.ctx.spawn(r.ctx.telegram.send(
-        r.ctx.settings.super_admin_id,
-        f"🛒 Yangi buyurtma #{order['id']}: {shop.title(order)} → @{order['target_username']}", html=False))
+    order = await actions.create_order(r.ctx, r.uid, r.body.get("kind"), r.body.get("stars"),
+                                       r.body.get("username"), r.body.get("request_id"))
     return {"id": order["id"], "status": order["status"]}
+
+
+@route("POST", "/api/prefs")
+async def prefs(r: Request):
+    lang, theme = r.body.get("lang"), r.body.get("theme")
+    if (lang is not None and lang not in LANGS) or (theme is not None and theme not in THEMES):
+        raise AppError("Noto'g'ri so'rov.")
+    await actions.set_prefs(r.ctx, r.uid, lang, theme)
+    return {"ok": True}
+
+
+@route("GET", "/api/support")
+async def support_view(r: Request):
+    async with r.tx() as db:
+        return await actions.support_thread(db, r.uid)
+
+
+@route("POST", "/api/support")
+async def support_post(r: Request):
+    await actions.support_send(r.ctx, r.uid, r.body.get("body"))
+    return {"ok": True}
+
+
+@route("GET", "/api/topups")
+async def topups_view(r: Request):
+    async with r.tx() as db:
+        return await actions.topup_info(db, r.uid)
+
+
+@route("POST", "/api/topups")
+async def topup_create(r: Request):
+    item = await actions.create_topup(r.ctx, r.uid, r.body.get("amount"))
+    # Chek botga yuboriladi, shuning uchun yo'riqnoma ham botga keladi.
+    await r.ctx.telegram.send(r.uid, await actions.payment_text(r.ctx, r.uid, item))
+    return item
 
 
 @route("POST", "/api/promo")
@@ -234,14 +270,74 @@ async def admin_orders(r: Request):
 
 @route("POST", "/api/admin/orders/{oid}", "orders")
 async def admin_order(r: Request):
-    oid, status = as_int(r.params["oid"], "buyurtma"), str(r.body.get("status"))
+    return await actions.set_order_status(r.ctx, r.uid, as_int(r.params["oid"], "buyurtma"), str(r.body.get("status")))
+
+
+@route("GET", "/api/admin/topups", "topup")
+async def admin_topups(r: Request):
     async with r.tx() as db:
-        order = await shop.set_status(db, oid, status, r.uid)
-        await admin.log_action(db, r.uid, "order", f"#{oid} {status}")
-    text = f"Buyurtma #{oid} ({shop.title(order)}, @{order['target_username']}): {shop.STATUSES[status]}."
-    if status == "cancelled":
-        text += f"\n{order['price']} achko hisobingizga qaytarildi."
-    r.ctx.spawn(r.ctx.telegram.send(order["user_id"], text, html=False))
+        return await db.all("SELECT t.id, t.user_id, t.amount, t.price, t.status, t.created_at, u.first_name "
+                            "FROM topups t JOIN users u ON u.id = t.user_id WHERE t.status = :s "
+                            "ORDER BY t.id DESC LIMIT 100", s=str(r.query.get("status", "review")))
+
+
+@route("POST", "/api/admin/topups/{tid}", "topup")
+async def admin_topup(r: Request):
+    await actions.decide_topup(r.ctx, r.uid, as_int(r.params["tid"], "to'lov"), r.body.get("approve") is True)
+    return {"ok": True}
+
+
+@route("POST", "/api/admin/topups/{tid}/receipt", "topup")
+async def admin_topup_receipt(r: Request):
+    await actions.send_receipt(r.ctx, r.uid, as_int(r.params["tid"], "to'lov"))
+    return {"ok": True}
+
+
+@route("GET", "/api/admin/support", "support")
+async def admin_support(r: Request):
+    async with r.tx() as db:
+        return await db.all(
+            "SELECT m.user_id, u.first_name, u.username, m.body, m.from_admin, m.created_at FROM support_messages m "
+            "JOIN users u ON u.id = m.user_id WHERE m.id IN (SELECT MAX(id) FROM support_messages GROUP BY user_id) "
+            "ORDER BY m.from_admin, m.id DESC LIMIT 100")
+
+
+@route("GET", "/api/admin/support/{uid}", "support")
+async def admin_support_thread(r: Request):
+    async with r.tx() as db:
+        return await actions.support_thread(db, as_int(r.params["uid"], "ID"))
+
+
+@route("POST", "/api/admin/support/{uid}", "support")
+async def admin_support_reply(r: Request):
+    await actions.support_reply(r.ctx, r.uid, as_int(r.params["uid"], "ID"), r.body.get("body"))
+    return {"ok": True}
+
+
+@route("GET", "/api/admin/payment", "super")
+async def admin_payment(r: Request):
+    async with r.tx() as db:
+        return {k: await actions.setting(db, k) for k in ("card_number", "card_holder", "topup_packs", "order_chat")}
+
+
+@route("POST", "/api/admin/payment", "super")
+async def admin_payment_save(r: Request):
+    card = str(r.body.get("card_number", "")).replace(" ", "")
+    holder = str(r.body.get("card_holder", "")).strip()[:64]
+    packs = str(r.body.get("topup_packs", "")).strip()
+    chat = str(r.body.get("order_chat", "")).strip()
+    if card and not re.fullmatch(r"\d{16}", card):
+        raise AppError("Karta raqami 16 ta raqam bo'lsin.")
+    actions.parse_packs(packs)
+    if chat and not re.fullmatch(r"@[A-Za-z0-9_]{4,32}|-100\d{5,20}", chat):
+        raise AppError("Buyurtma kanali: @username yoki -100... ID.")
+    if chat and not await r.ctx.telegram.is_bot_admin(chat):
+        raise AppError("Avval botni buyurtma kanaliga administrator qiling.")
+    async with r.tx() as db:
+        for key, value in (("card_number", card), ("card_holder", holder), ("topup_packs", packs), ("order_chat", chat)):
+            await db.all("INSERT INTO settings (key, value) VALUES (:k, :v) "
+                         "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", k=key, v=value)
+        await admin.log_action(db, r.uid, "payment", "to'lov sozlamalari o'zgartirildi")
     return {"ok": True}
 
 

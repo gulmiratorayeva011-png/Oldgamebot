@@ -29,18 +29,19 @@ const MAX_LOG = 59000, MAX_TICKS = 60 * 60 * 30;
 
 function openGame(info, onClose) {
   const slug = info.slug, G = window.GameEngines;
+  G.t = T;
   let game = G[slug](1), session = null, running = false, busy = false, log = [], ticks = 0, queue = [], paddle = null,
     lastPaddle = null, raf = 0, last = 0, acc = 0, best = info.best;
 
   $('#overlay').innerHTML = `<div class="game"><div class="wrap">
-    <div class="row"><button id="gBack">← Orqaga</button><b class="grow">${esc(info.icon)} ${esc(info.title)}</b>
+    <div class="row"><button id="gBack">${T('← Orqaga')}</button><b class="grow">${esc(info.icon)} ${esc(info.title)}</b>
     <button id="gSound"></button></div>
-    <div class="muted" style="margin-top:8px">🏆 Rekord: <b id="gBest">${num(best)}</b> · ${num(info.unit_size)} natija = ${num(info.unit_reward)} achko · kunlik limit ${num(info.daily_limit)}</div>
+    <div class="muted" style="margin-top:8px">🏆 ${T('Rekord')}: <b id="gBest">${num(best)}</b> · ${T('{size} natija = {reward} achko · kunlik limit {limit}', { size: num(info.unit_size), reward: num(info.unit_reward), limit: num(info.daily_limit) })}</div>
     <canvas id="gCanvas" width="360" height="540"></canvas>
     <div class="pad" id="gPad">${(PADS[slug] || []).map(p => `<button data-k="${p[1]}">${p[0]}</button>`).join('')}</div>
-    <div class="pad"><button class="primary" id="gStart">▶ Boshlash</button><button id="gEnd" disabled>⏹ Yakunlash</button></div>
-    <div class="card" id="gResult">Natija bu yerda ko'rinadi.</div>
-    <h2>O'yin tarixi</h2><div id="gHistory" class="card muted">...</div>
+    <div class="pad"><button class="primary" id="gStart">${T('▶ Boshlash')}</button><button id="gEnd" disabled>${T('⏹ Yakunlash')}</button></div>
+    <div class="card" id="gResult">${T('Natija bu yerda ko\'rinadi.')}</div>
+    <h2>${T('O\'yin tarixi')}</h2><div id="gHistory" class="card muted">...</div>
   </div></div>`;
 
   const canvas = $('#gCanvas'), c = canvas.getContext('2d');
@@ -52,7 +53,7 @@ function openGame(info, onClose) {
     try {
       const rows = await api(`/api/games/${slug}/history`);
       const el = $('#gHistory');
-      if (el) el.innerHTML = rows.map(r => `<div class="row"><span class="grow">${date(r.created_at)}</span><span>${num(r.score)}</span><b>+${num(r.reward)}</b></div>`).join('') || 'Hali o\'ynalmagan.';
+      if (el) el.innerHTML = rows.map(r => `<div class="row"><span class="grow">${date(r.created_at)}</span><span>${num(r.score)}</span><b>+${num(r.reward)}</b></div>`).join('') || T('Hali o\'ynalmagan.');
     } catch (e) { toast(e.message); }
   }
 
@@ -86,8 +87,8 @@ function openGame(info, onClose) {
       session = s.session; game = G[slug](s.seed);
       log = []; ticks = 0; queue = []; paddle = null; lastPaddle = null; acc = 0; last = performance.now();
       running = true;
-      $('#gStart').textContent = '↻ Qayta boshlash'; $('#gEnd').disabled = false;
-      $('#gResult').textContent = 'O\'yin ketmoqda...';
+      $('#gStart').textContent = T('↻ Qayta boshlash'); $('#gEnd').disabled = false;
+      $('#gResult').textContent = T('O\'yin ketmoqda...');
       raf = requestAnimationFrame(frame);
     } catch (e) { toast(e.message); }
     busy = false;
@@ -99,14 +100,14 @@ function openGame(info, onClose) {
     const box = $('#gResult');
     if (!session || !box) return;
     $('#gEnd').disabled = true; $('#gStart').disabled = true;
-    box.textContent = 'Natija tekshirilmoqda...';
+    box.textContent = T('Natija tekshirilmoqda...');
     try {
       const r = await api(`/api/sessions/${session}/finish`, 'POST', { ticks: ticks, inputs: log });
       session = null; best = r.best; $('#gBest').textContent = num(best);
-      box.innerHTML = `<b>Natija: ${num(r.score)}</b><br>Mukofot: +${num(r.reward)} achko<br>Balans: ${num(r.balance)}${r.limit_reached ? '<br><span class="muted">Kunlik limitga yetildi.</span>' : ''}`;
+      box.innerHTML = `<b>${T('Natija')}: ${num(r.score)}</b><br>${T('Mukofot')}: +${num(r.reward)} ${T('achko')}<br>${T('Balans')}: ${num(r.balance)}${r.limit_reached ? `<br><span class="muted">${T('Kunlik limitga yetildi.')}</span>` : ''}`;
       history();
     } catch (e) {
-      box.innerHTML = `${esc(e.message)}<br><button id="gRetry">Qayta yuborish</button>`;
+      box.innerHTML = `${esc(e.message)}<br><button id="gRetry">${T('Qayta yuborish')}</button>`;
       $('#gRetry').onclick = finish;
     }
     $('#gStart').disabled = false;
@@ -141,7 +142,7 @@ function openGame(info, onClose) {
   $('#gEnd').onclick = finish;
   $('#gSound').onclick = () => { Sound.toggle(); soundLabel(); };
   $('#gBack').onclick = async () => {
-    if (running && !(await ask('O\'yin saqlanmaydi. Chiqasizmi?'))) return;
+    if (running && !(await ask(T('O\'yin saqlanmaydi. Chiqasizmi?')))) return;
     running = false; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey);
     $('#overlay').innerHTML = ''; onClose();
   };

@@ -8,11 +8,12 @@ PERMS = {
     "stats": "Statistika", "users": "Foydalanuvchilarni ko'rish", "balance": "Achko qo'shish/ayirish",
     "block": "Bloklash", "orders": "Buyurtmalar", "broadcast": "Xabar yuborish", "promo": "Promokodlar",
     "channels": "Kanallar", "games": "O'yin sozlamalari", "logs": "Admin jurnali",
+    "topup": "Achko to'lovlari", "support": "Support javoblari",
 }
 ROLES = {
     "moderator": ["stats", "users", "block", "promo", "channels"],
-    "operator": ["stats", "users", "orders"],
-    "support": ["users"],
+    "operator": ["stats", "users", "orders", "topup", "support"],
+    "support": ["users", "support"],
 }
 
 
@@ -76,7 +77,9 @@ async def dashboard(db, settings) -> dict:
         "(SELECT COUNT(*) FROM scores) AS plays, "
         "(SELECT COUNT(*) FROM orders) AS orders, "
         "(SELECT COUNT(*) FROM orders WHERE status = 'pending') AS pending, "
-        "(SELECT COUNT(*) FROM referrals WHERE rewarded) AS referrals", d=today)
+        "(SELECT COUNT(*) FROM referrals WHERE rewarded) AS referrals, "
+        "(SELECT COUNT(*) FROM topups WHERE status = 'review') AS topups, "
+        "(SELECT CAST(COALESCE(SUM(price), 0) AS BIGINT) FROM topups WHERE status = 'approved') AS income", d=today)
     games = await db.all(
         "SELECT g.title AS label, COUNT(s.id) AS value, CAST(COALESCE(SUM(s.reward), 0) AS BIGINT) AS rewards "
         "FROM games g LEFT JOIN scores s ON s.game = g.slug GROUP BY g.slug ORDER BY g.position")

@@ -55,9 +55,9 @@
       const cell = (x, y, k) => G.rect(c, OX + x * C + 1, OY + y * C + 1, C - 2, C - 2, COLORS[k]);
       board.forEach((r, y) => r.forEach((v, x) => { if (v) cell(x, y, v - 1); }));
       if (!s.over) cur.m.forEach((r, dy) => r.forEach((v, dx) => { if (v) cell(cur.x + dx, cur.y + dy, cur.k); }));
-      G.text(c, 'Keyingi', 315, 30, 14, '#9ca3af');
+      G.text(c, G.t('Keyingi'), 315, 30, 14, '#9ca3af');
       SHAPES[next].forEach((r, dy) => r.forEach((v, dx) => { if (v) G.rect(c, 290 + dx * 14, 50 + dy * 14, 12, 12, COLORS[next]); }));
-      G.text(c, 'Qatorlar', 315, 120, 14, '#9ca3af'); G.text(c, String(s.lines), 315, 145, 22);
+      G.text(c, G.t('Qatorlar'), 315, 120, 14, '#9ca3af'); G.text(c, String(s.lines), 315, 145, 22);
     };
     return s;
   };

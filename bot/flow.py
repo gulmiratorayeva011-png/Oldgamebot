@@ -1,0 +1,348 @@
+"""Botning butun mantig'i (aiogram'dan mustaqil). bot/handlers.py javoblarni Telegramga yuboradi."""
+import json
+import secrets
+from dataclasses import dataclass
+from html import escape
+from urllib.parse import quote
+
+from services import actions, admin, games, promo, shop, users, wallet
+from services.errors import AppError
+from services.i18n import GUIDE, LANGS, THEMES, T, tr, variants
+
+MENU = [["🎮 O'yinlar", "👤 Profil"], ["🛍 Do'kon", "💳 Achko sotib olish"], ["🏆 Reyting", "👥 Referal"],
+        ["🎁 Promokod", "🆘 Support"], ["📖 Qo'llanma", "⚙️ Til va rang"]]
+ACTIONS = dict(zip([label for row in MENU for label in row],
+                   ["games", "profile", "shop", "buy", "top", "referral", "promo", "support", "guide", "settings"]))
+COMMANDS = {"profile": "profile", "balance": "balance", "games": "games", "top": "top", "referral": "referral",
+            "shop": "shop", "help": "guide", "guide": "guide", "buy": "buy", "support": "support",
+            "lang": "settings", "promo": "promo", "admin": "admin"}
+COMMAND_LIST = [("start", "Boshlash"), ("profile", "Profil"), ("balance", "Balans"), ("games", "O'yinlar"),
+                ("top", "Reyting"), ("referral", "Referal"), ("shop", "Do'kon"), ("buy", "Achko sotib olish"),
+                ("promo", "Promokod"), ("support", "Support"), ("guide", "Qo'llanma"), ("lang", "Til va rang"),
+                ("help", "Yordam")]
+ARROWS = {3: "⬆️", 1: "⬅️", 2: "➡️", 4: "⬇️"}
+
+
+@dataclass
+class Reply:
+    text: str = ""
+    buttons: list | None = None    # [[(matn, "cb"|"app"|"url", qiymat)]]
+    menu: list | None = None       # pastki klaviatura
+    edit: bool = False             # bosilgan xabarni yangilash
+    alert: str | None = None
+
+
+def num(value) -> str:
+    return f"{value:,}".replace(",", " ")
+
+
+def app_url(ctx, tab: str = "home") -> str:
+    return f"{ctx.settings.webapp_url}/app/?tab={tab}"
+
+
+def menu(lang: str) -> list:
+    return [[tr(lang, label) for label in row] for row in MENU]
+
+
+def note(lang: str, row: dict) -> str:
+    titles = {"referral": "Referal bonusi", "order": "Buyurtma", "refund": "Qaytarildi", "admin": "Admin",
+              "topup": "Achko xaridi"}
+    if row["kind"] in titles:
+        return tr(lang, titles[row["kind"]])
+    return row["note"]
+
+
+async def set_state(ctx, user_id: int, state: str) -> None:
+    async with ctx.database.tx() as db:
+        await db.all("UPDATE users SET state = :s WHERE id = :i", s=state, i=user_id)
+
+
+def language_picker() -> Reply:
+    return Reply("🇺🇿 Tilni tanlang\n🇷🇺 Выберите язык\n🇬🇧 Choose a language",
+                 [[(label, "cb", f"lang:{code}")] for code, label in LANGS.items()])
+
+
+async def register(ctx, tg: dict, referrer: int | None = None) -> dict:
+    async with ctx.database.tx() as db:
+        user, _ = await users.upsert(db, ctx.settings, tg, referrer)
+    return user
+
+
+async def gate(ctx, user: dict) -> list[Reply] | None:
+    """Majburiy obuna. Obuna bo'lsa referalni tasdiqlaydi."""
+    lang = user["lang"] or "uz"
+    async with ctx.database.tx() as db:
+        missing = await users.missing_channels(db, ctx.telegram, user["id"])
+        inviter = None if missing else await users.confirm_referral(db, user["id"])
+        inviter_lang = await actions.lang_of(db, inviter) if inviter else "uz"
+    if inviter:
+        await ctx.telegram.send(inviter, tr(inviter_lang, "🎉 Yangi referal uchun achko qo'shildi!"))
+    if missing:
+        rows = [[(f"📢 {c['title']}", "url", c["url"])] for c in missing]
+        rows.append([(tr(lang, "✅ Obuna bo'ldim"), "cb", "check_sub")])
+        return [Reply(tr(lang, "Davom etish uchun kanallarga obuna bo'ling:"), rows)]
+    return None
+
+
+async def welcome(ctx, user: dict) -> list[Reply]:
+    lang = user["lang"] or "uz"
+    return [Reply(tr(lang, "👋 Salom, <b>{name}</b>!\n💰 Balans: <b>{balance}</b> achko\n\nPastdagi menyudan tanlang.",
+                     name=escape(user["first_name"]), balance=num(user["balance"])), menu=menu(lang)),
+            Reply("✨", [[(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx))]])]
+
+
+async def start(ctx, tg: dict, referrer: int | None = None) -> list[Reply]:
+    user = await register(ctx, tg, referrer)
+    if user["is_blocked"]:
+        return [Reply(tr(user["lang"], "⛔ Siz bloklangansiz."))]
+    await set_state(ctx, user["id"], "")
+    if not user["lang"]:
+        return [language_picker()]
+    return await gate(ctx, user) or await welcome(ctx, user)
+
+
+# ---------------- ekranlar ----------------
+async def screen(ctx, user: dict, name: str) -> list[Reply]:
+    uid, lang = user["id"], user["lang"] or "uz"
+    if name == "guide":
+        return [Reply(GUIDE[lang], [[(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx))]])]
+    if name == "settings":
+        return [Reply(tr(lang, "Tilni tanlang:"), [[(label, "cb", f"lang:{c}") for c, label in LANGS.items()]]),
+                Reply(tr(lang, "🎨 Mini App rangini tanlang:"),
+                      [[(("✓ " if c == user["theme"] else "") + label, "cb", f"theme:{c}")]
+                       for c, label in THEMES.items()])]
+    if name == "support":
+        await set_state(ctx, uid, "support")
+        return [Reply(tr(lang, "🆘 Savolingizni bitta xabar qilib yozing:"), [[(tr(lang, "Bekor qilish"), "cb", "cancel")]])]
+    if name == "admin":
+        async with ctx.database.tx() as db:
+            me = await admin.identity(db, ctx.settings, uid)
+        if not me:
+            return [Reply("Ruxsat yo'q.")]
+        return [Reply(f"Rolingiz: {me['role']}", [[("⚙️ Admin panel", "app", f"{ctx.settings.webapp_url}/admin/")]])]
+
+    blocked = await gate(ctx, user)
+    if blocked:
+        return blocked
+    if name == "promo":
+        await set_state(ctx, uid, "promo")
+        return [Reply(tr(lang, "🎁 Promokodni yuboring:"), [[(tr(lang, "Bekor qilish"), "cb", "cancel")]])]
+    async with ctx.database.tx() as db:
+        user = await db.one("SELECT * FROM users WHERE id = :i", i=uid)
+        if name == "balance":
+            return [Reply(tr(lang, "💰 Balansingiz: <b>{balance}</b> achko", balance=num(user["balance"])))]
+        if name == "profile":
+            stats = await users.referral_stats(db, uid)
+            text = tr(lang, "👤 <b>{name}</b>\n🆔 <code>{id}</code>\n💰 {balance} achko\n🏆 O'rin: {rank}\n👥 Referallar: {refs}",
+                      name=escape(user["first_name"]), id=uid, balance=num(user["balance"]),
+                      rank=await users.rank(db, uid), refs=stats["active"])
+            return [Reply(text, [[(tr(lang, "📜 Achkolar tarixi"), "cb", "history"),
+                                  (tr(lang, "📦 Buyurtmalarim"), "cb", "orders")],
+                                 [(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx, "profile"))]])]
+        if name == "games":
+            items = await games.catalog(db, ctx.settings, uid)
+            lines = [tr(lang, "{icon} {title}: bugun {today}/{limit}, rekord {best}", icon=g["icon"], title=g["title"],
+                        today=g["today"], limit=g["daily_limit"], best=g["best"]) for g in items]
+            head = tr(lang, "🎮 <b>O'yinlar</b>\nBarcha o'yinlar ilovada. 2048 ni shu chatda ham o'ynash mumkin.")
+            return [Reply(head + "\n\n" + "\n".join(lines),
+                          [[(tr(lang, "🔢 2048 ni chatda o'ynash"), "cb", "g:new")],
+                           [(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx, "games"))]])]
+        if name in ("top", "topref"):
+            rows = await (users.top_balance(db, 10) if name == "top" else users.top_referrals(db, 10))
+            medals = ["🥇", "🥈", "🥉"]
+            lines = [f"{medals[i] if i < 3 else str(i + 1) + '.'} {escape(r['first_name'])} — {num(r['result'])}"
+                     for i, r in enumerate(rows)]
+            other = ("👥 Referal TOP", "topref") if name == "top" else ("💰 Achko TOP", "top")
+            return [Reply(tr(lang, "🏆 <b>TOP 10</b>") + "\n\n" + ("\n".join(lines) or tr(lang, "Hozircha bo'sh.")),
+                          [[(tr(lang, other[0]), "cb", other[1])]])]
+        if name == "referral":
+            stats = await users.referral_stats(db, uid)
+            link = f"https://t.me/{ctx.telegram.bot_username}?start=ref_{uid}"
+            text = tr(lang, "👥 <b>Do'stlarni taklif qiling</b>\nHar bir yangi do'st uchun <b>{reward}</b> achko.\n\n"
+                            "🔗 <code>{link}</code>\n\nTaklif qilingan: {total}\nTasdiqlangan: {active}\nIshlangan: {earned} achko",
+                      reward=await actions.setting(db, "referral_reward", "100"), link=link, total=stats["total"],
+                      active=stats["active"], earned=num(stats["earned"]))
+            share = "https://t.me/share/url?url=" + quote(link, safe="")
+            return [Reply(text, [[(tr(lang, "📤 Do'stlarga yuborish"), "url", share)]])]
+        if name == "shop":
+            packs = [(f"⭐ {p['stars']} — {num(p['price'])}", "cb", f"buy:stars:{p['stars']}")
+                     for p in shop.products()["stars"]]
+            rows = [packs[i:i + 2] for i in range(0, len(packs), 2)]
+            rows.append([(tr(lang, "💎 1 oylik Premium — {price}", price=num(shop.PREMIUM_PRICE)), "cb", "buy:premium:0")])
+            return [Reply(tr(lang, "🛍 <b>Do'kon</b>\n1 Stars = 5000 achko. Paketni tanlang:"), rows)]
+        if name == "buy":
+            info = await actions.topup_info(db, uid)
+            rows = [[(tr(lang, "{amount} achko — {price} so'm", amount=num(p["amount"]), price=num(p["price"])),
+                      "cb", f"tb:{p['amount']}")] for p in info["packs"]]
+            return [Reply(tr(lang, "💳 <b>Achko sotib olish</b>\nPaketni tanlang:"), rows)]
+        if name == "history":
+            rows = await wallet.history(db, uid, 15)
+            lines = [f"{'+' if r['amount'] > 0 else ''}{num(r['amount'])} — {escape(note(lang, r))}" for r in rows]
+            return [Reply("\n".join(lines) or tr(lang, "Hozircha bo'sh."))]
+        if name == "orders":
+            rows = await shop.mine(db, uid)
+            lines = [f"#{o['id']} · {escape(tr(lang, shop.title(o)))} · @{escape(o['target_username'])} · "
+                     f"{tr(lang, shop.STATUSES[o['status']])}" for o in rows[:15]]
+            return [Reply("\n".join(lines) or tr(lang, "Hozircha bo'sh."))]
+    return [Reply(tr(lang, "Menyudan tanlang."), menu=menu(lang))]
+
+
+# ---------------- 2048 chatda ----------------
+def board(lang: str, sid: str, score: int, cells: list) -> Reply:
+    rows = [[(str(v) if v else "·", "cb", "noop") for v in cells[i:i + 4]] for i in range(0, 16, 4)]
+    rows.append([(ARROWS[3], "cb", f"g:m:{sid}:3")])
+    rows.append([(ARROWS[d], "cb", f"g:m:{sid}:{d}") for d in (1, 4, 2)])
+    rows.append([(tr(lang, "⏹ Yakunlash"), "cb", f"g:end:{sid}")])
+    return Reply(tr(lang, "🔢 <b>2048</b>\nNatija: <b>{score}</b>", score=num(score)), rows, edit=True)
+
+
+async def game_2048(ctx, user: dict, data: str) -> list[Reply]:
+    uid, lang = user["id"], user["lang"] or "uz"
+    await users.require_subscription(ctx.database, ctx.telegram, uid)
+    parts = data.split(":")
+    if parts[1] == "new":
+        async with ctx.database.tx() as db:
+            session = await games.start(db, ctx.settings, uid, "2048")
+            await db.all("UPDATE game_sessions SET chat_inputs = :v WHERE id = :i", v="[]", i=session["session"])
+        state = await games.replay({"game": "2048", "seed": session["seed"], "ticks": 0, "inputs": []})
+        reply = board(lang, session["session"], 0, state["cells"])
+        reply.edit = False
+        return [reply]
+    sid = parts[2]
+    async with ctx.database.tx() as db:
+        session = await db.one("SELECT * FROM game_sessions WHERE id = :i AND user_id = :u", i=sid, u=uid)
+    if not session or session["chat_inputs"] is None:
+        raise AppError("Seans topilmadi.")
+    if session["status"] != "started":
+        raise AppError("Bu seans allaqachon yakunlangan.")
+    moves = json.loads(session["chat_inputs"])
+    over = parts[1] == "end"
+    if parts[1] == "m" and parts[3] in ("1", "2", "3", "4"):
+        moves.append([len(moves), int(parts[3])])
+        state = await games.replay({"game": "2048", "seed": session["seed"], "ticks": len(moves), "inputs": moves})
+        async with ctx.database.tx() as db:
+            saved = await db.one("UPDATE game_sessions SET chat_inputs = :v WHERE id = :i AND chat_inputs = :old "
+                                 "RETURNING id", v=json.dumps(moves), i=sid, old=session["chat_inputs"])
+        if not saved:        # bir vaqtda ikki marta bosildi
+            return []
+        over = state["over"]
+        if not over:
+            return [board(lang, sid, state["score"], state["cells"])]
+    result = await games.finish(ctx.database, ctx.settings, uid, sid, len(moves), moves)
+    text = tr(lang, "🏁 O'yin tugadi. Natija: <b>{score}</b>\nMukofot: +{reward} achko\nBalans: {balance}",
+              score=num(result["score"]), reward=num(result["reward"]), balance=num(result["balance"]))
+    return [Reply(text, [[(tr(lang, "↻ Qayta boshlash"), "cb", "g:new")]], edit=True)]
+
+
+# ---------------- kiruvchi hodisalar ----------------
+def _guard(func):
+    async def wrapper(ctx, tg: dict, *args) -> list[Reply]:
+        user = await register(ctx, tg)
+        lang = user["lang"] or "uz"
+        if user["is_blocked"]:
+            return [Reply(tr(lang, "⛔ Siz bloklangansiz."))]
+        try:
+            return await func(ctx, user, *args)
+        except AppError as exc:
+            return [Reply(tr(lang, exc.message))]
+    return wrapper
+
+
+@_guard
+async def command(ctx, user: dict, name: str) -> list[Reply]:
+    await set_state(ctx, user["id"], "")
+    return await screen(ctx, user, COMMANDS[name])
+
+
+@_guard
+async def text(ctx, user: dict, message: str) -> list[Reply]:
+    uid, lang, state = user["id"], user["lang"] or "uz", user["state"]
+    for label, name in ACTIONS.items():
+        if message in variants(label):
+            await set_state(ctx, uid, "")
+            return await screen(ctx, user, name)
+    if state == "support":
+        await actions.support_send(ctx, uid, message)
+        await set_state(ctx, uid, "")
+        return [Reply(tr(lang, "✅ Xabaringiz yuborildi. Javob shu botga keladi."))]
+    if state.startswith("reply:"):
+        await actions.require_perm(ctx, uid, "support")
+        await actions.support_reply(ctx, uid, int(state[6:]), message)
+        await set_state(ctx, uid, "")
+        return [Reply("✅ Javob yuborildi.")]
+    if state == "promo":
+        await set_state(ctx, uid, "")
+        await users.require_subscription(ctx.database, ctx.telegram, uid)
+        async with ctx.database.tx() as db:
+            result = await promo.redeem(db, ctx.settings, uid, message)
+        return [Reply(tr(lang, "🎉 +{reward} achko! Balans: {balance}", reward=num(result["reward"]),
+                         balance=num(result["balance"])))]
+    if state.startswith("order:"):
+        _, kind, stars, request_id = state.split(":")
+        order = await actions.create_order(ctx, uid, kind, int(stars), message, request_id)
+        await set_state(ctx, uid, "")
+        return [Reply(tr(lang, "✅ Buyurtma #{id} qabul qilindi. Bajarilganda xabar beramiz.", id=order["id"]))]
+    return [Reply(tr(lang, "Menyudan tanlang."), menu=menu(lang))]
+
+
+@_guard
+async def photo(ctx, user: dict, file_id: str, unique_id: str) -> list[Reply]:
+    uid, lang = user["id"], user["lang"] or "uz"
+    async with ctx.database.tx() as db:
+        waiting = await db.one("SELECT id FROM topups WHERE user_id = :u AND status = 'waiting'", u=uid)
+        me = await admin.identity(db, ctx.settings, uid)
+    if not waiting and me and "broadcast" in me["perms"]:
+        return [Reply(f"Rasm ID (admin panelga nusxalang):\n<code>{escape(file_id)}</code>")]
+    await actions.submit_receipt(ctx, uid, file_id, unique_id)
+    return [Reply(tr(lang, "✅ Chek qabul qilindi. Admin tekshirgach xabar beramiz."))]
+
+
+@_guard
+async def callback(ctx, user: dict, data: str) -> list[Reply]:
+    uid, lang = user["id"], user["lang"] or "uz"
+    kind, _, value = data.partition(":")
+    if kind == "lang" and value in LANGS:
+        await actions.set_prefs(ctx, uid, lang=value)
+        user["lang"] = value
+        head = [Reply(tr(value, "✅ Til saqlandi."), edit=True)]
+        return head + (await gate(ctx, user) or await welcome(ctx, user))
+    if kind == "theme" and value in THEMES:
+        await actions.set_prefs(ctx, uid, theme=value)
+        return [Reply(tr(lang, "✅ Rang saqlandi."), [[(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx))]], edit=True)]
+    if data == "check_sub":
+        blocked = await gate(ctx, user)
+        if blocked:
+            return [Reply(alert=tr(lang, "Hali barcha kanallarga obuna bo'lmadingiz."))]
+        return [Reply(tr(lang, "✅ Obuna tasdiqlandi."), edit=True)] + await welcome(ctx, user)
+    if data == "cancel":
+        await set_state(ctx, uid, "")
+        return [Reply(tr(lang, "Bekor qilindi."), edit=True)]
+    if data in ("history", "orders", "top", "topref"):
+        return await screen(ctx, user, data)
+    if data.startswith("g:"):
+        return await game_2048(ctx, user, data)
+    if kind == "buy":
+        product, _, stars = value.partition(":")
+        if product not in ("stars", "premium") or not stars.isdigit():
+            return []
+        blocked = await gate(ctx, user)
+        if blocked:
+            return blocked
+        await set_state(ctx, uid, f"order:{product}:{int(stars)}:{secrets.token_hex(6)}")
+        name = f"{int(stars)} Stars" if product == "stars" else tr(lang, "1 oylik Telegram Premium")
+        return [Reply(tr(lang, "{product} kimga? Username yuboring (masalan @foydalanuvchi):", product=name),
+                      [[(tr(lang, "Bekor qilish"), "cb", "cancel")]])]
+    if kind == "tb" and value.isdigit():
+        item = await actions.create_topup(ctx, uid, int(value))
+        await set_state(ctx, uid, "")
+        return [Reply(await actions.payment_text(ctx, uid, item))]
+    if kind == "tp":
+        await actions.require_perm(ctx, uid, "topup")
+        verdict, _, topup_id = value.partition(":")
+        await actions.decide_topup(ctx, uid, int(topup_id), verdict == "ok")
+        return [Reply(alert="✅ Tasdiqlandi" if verdict == "ok" else "❌ Rad etildi")]
+    if kind == "sup" and value.isdigit():
+        await actions.require_perm(ctx, uid, "support")
+        await set_state(ctx, uid, f"reply:{value}")
+        return [Reply(f"{value} uchun javobni yozing:", [[("Bekor qilish", "cb", "cancel")]])]
+    return []

@@ -1,6 +1,25 @@
 # 🎮 Telegram Game & Reward Bot
 
-7 ta o'yin, achko tizimi, Stars/Premium buyurtmalari, referal, reyting, promokod, majburiy obuna va admin panel.
+7 ta o'yin, achko tizimi, Stars/Premium buyurtmalari, achko sotib olish, referal, reyting, promokod, support,
+buyurtma kanali, majburiy obuna, 3 til (uz/ru/en), 6 rang mavzusi va admin panel.
+
+## Yangilash (bot allaqachon Railway'da ishlayotgan bo'lsa)
+`gamebot-v2.zip` ni Codespaces'ga yuklang va terminalda:
+
+```bash
+unzip -o gamebot-v2.zip && rm gamebot-v2.zip && git add -A && git commit -m "v2" && git push
+```
+
+Railway o'zi qayta deploy qiladi. Baza saqlanadi (`002` migratsiyasi yangi ustun va jadvallarni qo'shadi).
+Variables o'zgarmaydi. Keyin botga `/start` yuboring.
+
+## Yangilanishdan keyin sozlash (Super Admin)
+1. `/admin` → **To'lov sozlamasi**: karta raqami, karta egasi, paketlar.
+2. Buyurtma kanali: kanal ochib, botni **administrator** qiling va shu yerga `@kanal` yozing.
+3. Support javoblari: bot xabaridagi **Javob yozish** tugmasi yoki admin paneldagi **Support** bo'limi.
+4. To'lovlar: chek kelganda **bank ilovasida pul tushganini tekshirib**, keyin tasdiqlang. Skrinshot soxta bo'lishi mumkin.
+
+Admin panel va adminlarga boradigan xabarlar o'zbek tilida.
 Python 3.12, Aiogram 3, FastAPI, PostgreSQL, SQLAlchemy, Alembic, HTML/CSS/JS, Docker.
 
 ## 1. Oldindan tayyorlang
@@ -41,7 +60,7 @@ jobs:
 ```
 
 3. **Commit changes**.
-4. **Add file → Upload files** → `gamebot-fixed.zip` → **Commit changes**.
+4. **Add file → Upload files** → `gamebot-v2.zip` → **Commit changes**.
 5. **Actions** bo'limida yashil belgi chiqishini kuting (1 daqiqacha), keyin **Code** sahifasini yangilang.
    `Dockerfile`, `main.py`, `start.sh` ko'rinsa, tayyor.
 
@@ -85,8 +104,8 @@ Settings → Deploy → **Custom Start Command** bo'sh bo'lsin yoki `sh start.sh
 |---|---|
 | Super Admin | hammasi, jumladan adminlar va backup |
 | moderator | statistika, foydalanuvchilar, bloklash, promokod, kanallar |
-| operator | statistika, foydalanuvchilar, buyurtmalar |
-| support | foydalanuvchilarni ko'rish |
+| operator | statistika, foydalanuvchilar, buyurtmalar, achko to'lovlari, support |
+| support | foydalanuvchilarni ko'rish, support javoblari |
 
 Har bir adminning ruxsatini alohida belgilash mumkin.
 
@@ -128,7 +147,7 @@ Bo'sh bazaga tiklash: `python -m database.restore backup-....json.gz`
 `.env.example` → `.env`, to'ldiring (`WEBAPP_URL` https bo'lishi shart), so'ng `docker compose up --build`.
 
 ## 10. Testlar
-`node tests/test_engines.js`, `python -m tests.test_backend`, `python -m tests.test_ui`
+`node tests/test_engines.js`, `python -m tests.test_backend`, `python -m tests.test_flow`, `python -m tests.test_ui`
 (mahalliy PostgreSQL "trust" rejimida: `PGHOST`, `PGPORT`, `PGUSER`; UI testi uchun `playwright`).
 
 ## Tuzilish

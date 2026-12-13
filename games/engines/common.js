@@ -1,6 +1,7 @@
 /* Barcha o'yinlar uchun umumiy kod. Brauzerda ham, serverda (Node) ham aynan shu ishlaydi. */
 (function (root) {
   const G = root.GameEngines || (root.GameEngines = {});
+  G.t = s => s;
   G.W = 360; G.H = 540; G.TPS = 60;
   G.rng = function (seed) {           // mulberry32: bir xil seed -> bir xil o'yin
     let a = seed >>> 0;

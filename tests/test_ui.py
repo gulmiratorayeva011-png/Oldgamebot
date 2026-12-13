@@ -81,6 +81,9 @@ def main():
 
         page = page_for(77)
         page.goto(base + "/app/")
+        page.wait_for_selector("[data-lang=uz]")
+        page.screenshot(path=SHOTS / "lang.png")
+        page.click("[data-lang=uz]")
         page.wait_for_selector(".tile")
         assert page.locator(".tile").count() == 7
         page.screenshot(path=SHOTS / "home.png")
@@ -127,14 +130,90 @@ def main():
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
         print("OK do'kon buyurtmasi, reyting, profil, gorizontal surilishsiz")
 
+        def run_async(factory):
+            thread = threading.Thread(target=lambda: asyncio.run(factory()))
+            thread.start()
+            thread.join()
+
+        async def payment():
+            async with database.tx() as db:
+                await db.all("UPDATE settings SET value = '8600123456789012' WHERE key = 'card_number'")
+                await db.all("UPDATE settings SET value = 'Sinov Egasi' WHERE key = 'card_holder'")
+        run_async(payment)
+
+        def open_sub(name, marker):
+            page.click("nav button[data-t=profile]")
+            page.wait_for_selector(".menu")
+            page.click(f".menu [data-go={name}]")
+            page.wait_for_selector(marker)
+            page.wait_for_timeout(350)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390, name
+            page.screenshot(path=SHOTS / f"{name}.png")
+
+        open_sub("referral", ".hero.ref")
+        open_sub("guide", ".guide")
+        open_sub("support", "#msg")
+        page.fill("#msg", "Salom, savolim bor")
+        page.click("#sendMsg")
+        page.wait_for_selector(".msg.mine")
+        open_sub("buy", "[data-pack]")
+        assert page.locator("[data-pack]").count() == 7
+        page.locator("[data-pack='25000']").click()
+        page.wait_for_selector(".cardno")
+        page.screenshot(path=SHOTS / "pay.png")
+        run_async(lambda: api.actions.submit_receipt(ctx, 77, "file-ui", "uid-ui"))
+        open_sub("settings", ".swatch")
+        for theme in ("ocean", "violet", "sunset", "rose", "gold", "emerald"):
+            page.click(f"[data-theme-pick={theme}]")
+            page.wait_for_function(f"document.documentElement.dataset.theme === '{theme}'")
+            page.wait_for_timeout(200)
+            if theme in ("violet", "gold"):
+                page.click("nav button[data-t=home]")
+                page.wait_for_selector("#redeem")
+                page.wait_for_timeout(350)
+                page.screenshot(path=SHOTS / f"home-{theme}.png")
+                open_sub("settings", ".swatch")
+        for lang, marker in (("ru", "text=Язык"), ("en", "text=Language")):
+            page.click(f"[data-lang={lang}]")
+            page.wait_for_function(f"document.documentElement.lang === '{lang}'")
+            page.wait_for_selector(marker)
+            for tab, sel in (("home", "#redeem"), ("shop", "#uname"), ("top", ".seg"), ("profile", ".menu")):
+                page.click(f"nav button[data-t={tab}]")
+                page.wait_for_selector(sel)
+                page.wait_for_timeout(350)
+                assert page.evaluate("document.documentElement.scrollWidth") <= 390, (lang, tab)
+                page.screenshot(path=SHOTS / f"{tab}-{lang}.png")
+            page.click("nav button[data-t=games]")
+            page.wait_for_selector(".tile")
+            page.locator(".tile").first.click()
+            page.wait_for_selector("#gCanvas")
+            page.screenshot(path=SHOTS / f"game-{lang}.png")
+            page.click("#gBack")
+            open_sub("settings", ".swatch")
+        print("OK referal, qo'llanma, support, achko xaridi, 6 ta rang, ru/en tillari")
+
         admin = page_for(fakes.SUPER)
         admin.goto(base + "/admin/")
         admin.wait_for_selector(".stats")
         admin.screenshot(path=SHOTS / "admin.png")
-        for tab in ("users", "orders", "cast", "promo", "channels", "games", "admins", "logs", "backup"):
+        for tab in ("users", "orders", "topups", "support", "payment", "cast", "promo", "channels", "games", "admins",
+                    "logs", "backup"):
             admin.click(f"#tabs button[data-t={tab}]")
             admin.wait_for_selector("#view .card, #view .chips")
             admin.wait_for_timeout(300)
+        admin.click("#tabs button[data-t=topups]")
+        admin.click("[data-ok]")
+        admin.wait_for_selector("text=Bo'sh.")
+        admin.click("#tabs button[data-t=support]")
+        admin.click("[data-c='77']")
+        admin.fill("#answer", "Javob")
+        admin.click("#reply")
+        admin.wait_for_selector(".msg.mine")
+        admin.screenshot(path=SHOTS / "admin-support.png")
+        admin.click("#tabs button[data-t=payment]")
+        admin.wait_for_selector("#packs")
+        admin.click("#saveP")
+        admin.wait_for_selector("text=Saqlandi")
         admin.click("#tabs button[data-t=orders]")
         admin.click("[data-to=done]")
         admin.wait_for_selector("text=Bo'sh.")

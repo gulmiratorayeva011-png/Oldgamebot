@@ -25,9 +25,10 @@ def fresh_database(name):
     admin.close()
     pg = Pg(name)
     # Migratsiya fayli xuddi Alembic bajarganidek bo'lib yuboriladi.
-    for statement in SQL.read_text(encoding="utf-8").split(";\n"):
-        if statement.strip():
-            pg.query(statement, {})
+    for file in sorted(SQL.parent.glob("*.sql")):
+        for statement in file.read_text(encoding="utf-8").split(";\n"):
+            if statement.strip():
+                pg.query(statement, {})
     pg.close()
     return Database(name)
 
@@ -39,6 +40,8 @@ class FakeTelegram:
         self.subscribed = set()
         self.sent = []
         self.files = []
+        self.localized = []
+        self.messages = []
 
     async def is_member(self, chat, user_id):
         return (chat, user_id) in self.subscribed
@@ -46,8 +49,12 @@ class FakeTelegram:
     async def is_bot_admin(self, chat):
         return True
 
+    async def localize(self, user_id, lang):
+        self.localized.append((user_id, lang))
+
     async def send(self, chat_id, text, **kwargs):
         self.sent.append((chat_id, text))
+        self.messages.append((chat_id, text, kwargs))
         return True
 
     async def send_file(self, chat_id, name, blob):

@@ -5,14 +5,11 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.types import BotCommand, ErrorEvent, MenuButtonWebApp, WebAppInfo
 
+from bot.flow import COMMAND_LIST
 from bot.handlers import router
 from bot.middleware import Throttle
 
 log = logging.getLogger("bot")
-COMMANDS = [("start", "Boshlash"), ("profile", "Profil"), ("balance", "Balans"), ("games", "O'yinlar"),
-            ("top", "Reyting"), ("referral", "Referal"), ("shop", "Do'kon"), ("help", "Yordam")]
-
-
 def create_bot(settings) -> Bot:
     return Bot(settings.bot_token, default=DefaultBotProperties(parse_mode="HTML"))
 
@@ -37,7 +34,7 @@ async def run_polling(bot: Bot, database, settings, telegram) -> None:
     while True:
         try:
             await bot.delete_webhook()
-            await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMANDS])
+            await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in COMMAND_LIST])
             await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(
                 text="O'ynash", web_app=WebAppInfo(url=f"{settings.webapp_url}/app/")))
             await dp.start_polling(bot, database=database, settings=settings, telegram=telegram,

@@ -39,7 +39,7 @@
       for (const b of bricks) G.rect(c, b.x, b.y, BW, BH, col[b.r]);
       G.rect(c, px - PW / 2, PY, PW, 10, '#4ade80');
       c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, R, 0, Math.PI * 2); c.fill();
-      G.text(c, 'Jon: ' + s.lives, 45, 25, 16); G.text(c, 'Bloklar: ' + s.score, 300, 25, 16);
+      G.text(c, G.t('Jon') + ': ' + s.lives, 45, 25, 16); G.text(c, G.t('Bloklar') + ': ' + s.score, 300, 25, 16);
     };
     return s;
   };

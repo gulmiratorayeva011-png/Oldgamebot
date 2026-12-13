@@ -1,8 +1,9 @@
 const TABS = [['dash', 'Statistika', 'stats'], ['users', 'Foydalanuvchilar', 'users'], ['orders', 'Buyurtmalar', 'orders'],
+  ['topups', 'To\'lovlar', 'topup'], ['support', 'Support', 'support'], ['payment', 'To\'lov sozlamasi', 'super'],
   ['cast', 'Xabar', 'broadcast'], ['promo', 'Promokod', 'promo'], ['channels', 'Kanallar', 'channels'],
   ['games', 'Sozlamalar', 'games'], ['admins', 'Adminlar', 'super'], ['logs', 'Jurnal', 'logs'], ['backup', 'Backup', 'super']];
 const STATUS = { pending: 'Kutilmoqda', processing: 'Bajarilmoqda', done: 'Bajarildi', cancelled: 'Bekor qilindi' };
-let me, tab, orderStatus = 'pending';
+let me, tab, orderStatus = 'pending', topupStatus = 'review';
 const view = () => $('#view');
 const can = p => p === 'super' ? me.super : me.perms.includes(p);
 const val = id => $('#' + id).value.trim();
@@ -23,7 +24,7 @@ const chart = (title, data) => {
 const pages = {
   async dash() {
     const d = await api('/api/admin/dashboard'), t = d.totals;
-    const cards = [['Jami foydalanuvchilar', t.users], ['Bugungi', t.today_users], ['Jami achkolar', t.points], ['O\'yinlar', t.plays], ['Buyurtmalar', t.orders], ['Kutilayotgan', t.pending], ['Referallar', t.referrals]];
+    const cards = [['Jami foydalanuvchilar', t.users], ['Bugungi', t.today_users], ['Jami achkolar', t.points], ['O\'yinlar', t.plays], ['Buyurtmalar', t.orders], ['Kutilayotgan', t.pending], ['Referallar', t.referrals], ['Tekshiruvdagi to\'lovlar', t.topups], ['Tushum (so\'m)', t.income]];
     view().innerHTML = `<div class="stats">${cards.map(c => `<div class="card"><b>${num(c[1])}</b>${c[0]}</div>`).join('')}</div>`
       + chart('Yangi foydalanuvchilar (14 kun)', d.users) + chart('O\'ynalgan o\'yinlar (14 kun)', d.plays) + chart('O\'yinlar bo\'yicha', d.games);
   },
@@ -45,9 +46,42 @@ const pages = {
     on('[data-st]', async el => { orderStatus = el.dataset.st; await pages.orders(); });
     on('[data-o]', async el => {
       if (!(await ask(`#${el.dataset.o} → ${STATUS[el.dataset.to]}?`))) return;
-      await act(() => api('/api/admin/orders/' + el.dataset.o, 'POST', { status: el.dataset.to }), 'Saqlandi');
+      const r = await act(() => api('/api/admin/orders/' + el.dataset.o, 'POST', { status: el.dataset.to }), 'Saqlandi');
+      if (r && r.channel === false) toast('Saqlandi, lekin buyurtma kanaliga yuborilmadi. Bot kanalda adminligini tekshiring.');
       await pages.orders();
     });
+  },
+  async topups() {
+    const names = { review: 'Tekshiruvda', approved: 'Tasdiqlangan', rejected: 'Rad etilgan' };
+    const rows = await api('/api/admin/topups?status=' + topupStatus);
+    view().innerHTML = `<div class="chips">${Object.entries(names).map(([k, v]) => `<button data-st="${k}" class="${k === topupStatus ? 'on' : ''}">${v}</button>`).join('')}</div>
+      <div class="card muted">Tasdiqlashdan oldin pul kartaga haqiqatan tushganini bank ilovasida tekshiring.</div>`
+      + (rows.map(t => `<div class="card"><b>#${t.id} · ${num(t.price)} so'm → ${num(t.amount)} achko</b><div class="muted">${esc(t.first_name)} · ID ${t.user_id} · ${date(t.created_at)}</div>
+        <div class="chips"><button data-r="${t.id}">🧾 Chekni botga yuborish</button>${t.status === 'review' ? `<button data-ok="${t.id}">✅ Tasdiqlash</button><button data-no="${t.id}">❌ Rad etish</button>` : ''}</div></div>`).join('') || '<div class="card muted">Bo\'sh.</div>');
+    on('[data-st]', async el => { topupStatus = el.dataset.st; await pages.topups(); });
+    on('[data-r]', el => act(() => api(`/api/admin/topups/${el.dataset.r}/receipt`, 'POST', {}), 'Chek botga yuborildi'));
+    const decide = async (id, approve) => {
+      if (!(await ask(`#${id}: ${approve ? 'tasdiqlansinmi?' : 'rad etilsinmi?'}`))) return;
+      await act(() => api('/api/admin/topups/' + id, 'POST', { approve: approve }), 'Saqlandi');
+      await pages.topups();
+    };
+    on('[data-ok]', el => decide(el.dataset.ok, true));
+    on('[data-no]', el => decide(el.dataset.no, false));
+  },
+  async support() {
+    const rows = await api('/api/admin/support');
+    view().innerHTML = rows.map(m => `<div class="card row"><span class="grow"><b>${esc(m.first_name)}</b> ${m.from_admin ? '✅' : '🔴'}<div class="muted">${m.user_id} · ${date(m.created_at)}</div>
+      <div>${esc(m.body.slice(0, 120))}</div></span><button data-c="${m.user_id}">Ochish</button></div>`).join('') || '<div class="card muted">Murojaat yo\'q.</div>';
+    on('[data-c]', el => thread(el.dataset.c));
+  },
+  async payment() {
+    const d = await api('/api/admin/payment');
+    view().innerHTML = `<div class="card"><label class="muted">Karta raqami (16 raqam)</label><input id="card" inputmode="numeric" value="${esc(d.card_number)}">
+      <label class="muted">Karta egasi</label><input id="holder" value="${esc(d.card_holder)}">
+      <label class="muted">Paketlar (achko:so'm, vergul bilan)</label><textarea id="packs">${esc(d.topup_packs)}</textarea>
+      <label class="muted">Buyurtma kanali (@kanal yoki -100... ID). Bot kanalda administrator bo'lsin.</label><input id="ochat" value="${esc(d.order_chat)}">
+      <button class="primary" id="saveP">Saqlash</button></div>`;
+    on('#saveP', () => act(() => api('/api/admin/payment', 'POST', { card_number: val('card'), card_holder: val('holder'), topup_packs: val('packs'), order_chat: val('ochat') }), 'Saqlandi'));
   },
   async cast() {
     const rows = await api('/api/admin/broadcasts');
@@ -133,6 +167,14 @@ const pages = {
     on('#bk', () => act(() => api('/api/admin/backup', 'POST', {}), 'Yuborildi'));
   },
 };
+
+async function thread(id) {
+  const rows = await api('/api/admin/support/' + id);
+  view().innerHTML = `<button id="back">← Orqaga</button><div class="chat">${rows.map(m => `<div class="msg ${m.from_admin ? 'mine' : 'their'}"><b>${m.from_admin ? 'Admin' : id}</b><div>${esc(m.body)}</div><small>${date(m.created_at)}</small></div>`).join('')}</div>
+    <div class="card"><textarea id="answer" placeholder="Javob matni"></textarea><button class="primary" id="reply">Javob yuborish</button></div>`;
+  on('#back', () => pages.support());
+  on('#reply', async () => { if (await act(() => api('/api/admin/support/' + id, 'POST', { body: val('answer') }), 'Yuborildi')) await thread(id); });
+}
 
 async function profile(id) {
   const d = await api('/api/admin/users/' + id), u = d.user;
