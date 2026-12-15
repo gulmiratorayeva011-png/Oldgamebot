@@ -1,16 +1,16 @@
 # 🎮 Telegram Game & Reward Bot
 
-13 ta o'yin, rangli tugmalar, botning o'zida admin panel, achko tizimi, Stars/Premium buyurtmalari, achko sotib olish, referal, reyting, promokod, support,
+16 ta o'yin, kunlik bonus va vazifalar, darajalar, fon effektlari, rangli tugmalar, botning o'zida admin panel, achko tizimi, Stars/Premium buyurtmalari, achko sotib olish, referal, reyting, promokod, support,
 buyurtma kanali, majburiy obuna, 3 til (uz/ru/en), 6 rang mavzusi va admin panel.
 
 ## Yangilash (bot allaqachon Railway'da ishlayotgan bo'lsa)
-`gamebot-v3.zip` ni Codespaces'ga yuklang va terminalda:
+`gamebot-v4.zip` ni Codespaces'ga yuklang va terminalda:
 
 ```bash
-unzip -o gamebot-v3.zip && rm gamebot-v3.zip && git add -A && git commit -m "v3" && git push
+unzip -o gamebot-v4.zip && rm gamebot-v4.zip && git add -A && git commit -m "v4" && git push
 ```
 
-Railway o'zi qayta deploy qiladi. Baza saqlanadi (`002` va `003` migratsiyalari yangi ustun, jadval va o'yinlarni qo'shadi).
+Railway o'zi qayta deploy qiladi. Baza saqlanadi (`002`–`004` migratsiyalari yangi ustun, jadval va o'yinlarni qo'shadi).
 Variables o'zgarmaydi. Keyin botga `/start` yuboring.
 
 ## Yangilanishdan keyin sozlash (Super Admin)
@@ -60,7 +60,7 @@ jobs:
 ```
 
 3. **Commit changes**.
-4. **Add file → Upload files** → `gamebot-v3.zip` → **Commit changes**.
+4. **Add file → Upload files** → `gamebot-v4.zip` → **Commit changes**.
 5. **Actions** bo'limida yashil belgi chiqishini kuting (1 daqiqacha), keyin **Code** sahifasini yangilang.
    `Dockerfile`, `main.py`, `start.sh` ko'rinsa, tayyor.
 
@@ -134,10 +134,21 @@ Har bir adminning ruxsatini alohida belgilash mumkin.
 | Poyga | 1 mashina = 2 | 400 |
 | Sakrash | 5 pog'ona = 2 | 400 |
 | Minora | 1 qavat = 2 | 300 |
+| Meva Ninja | 1 meva = 1 | 150 |
+| Pichoq | 1 pichoq = 2 | 150 |
+| Krot urish | 1 krot = 1 | 150 |
 | Minalar (chatda) | 1 katak = 2 | 200 |
 | X-O (chatda) | 1 yutuq = 20 | 200 |
 
-Bir foydalanuvchi o'yinlardan kuniga ko'pi bilan 4760 achko oladi.
+Bir foydalanuvchi o'yinlardan kuniga ko'pi bilan 5210 achko oladi; bonus va vazifalar bilan 5410 gacha
+(standart sozlamada). Kamaytirish: admin panel → *Sozlamalar* va *O'yinlar*.
+
+**Kunlik bonus:** 7 kunlik qator 20, 30, 40, 50, 60, 70, 100 (kun o'tkazilsa boshidan).
+**Kunlik vazifalar:** 3 marta o'ynash (20), 3 xil o'yin (30), o'yinlardan 100 achko (50).
+**Darajalar:** Bronza, Kumush (5 000), Oltin (25 000), Platina (100 000), Olmos (500 000 yig'ilgan achko).
+**Fon effekti** (Mini App → Profil → Til va rang): Shafaq nuri, Yulduzlar, Pufakchalar, Qor, O'chirilgan.
+Effekt ranglari tanlangan mavzuga mos. Telegram chat fonini bot o'zgartira olmaydi; botda bayramona
+xabar effekti ishlatiladi (Telegram qabul qilmasa, xabar oddiy yuboriladi).
 
 ## 6. Do'kon
 1 Stars = 5000 achko. Paketlar: 50, 100, 200, 300, 500, 1000. 1 oylik Premium = 1 500 000.

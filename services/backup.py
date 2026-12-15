@@ -8,7 +8,7 @@ TABLES = ("users", "admins", "games", "game_sessions", "scores", "transactions",
 SERIALS = ("scores", "transactions", "orders", "promocodes", "channels", "broadcasts", "admin_logs", "topups",
            "support_messages")
 DATETIME_COLUMNS = {"created_at", "updated_at", "started_at", "finished_at", "expires_at"}
-DATE_COLUMNS = {"created_day", "day"}
+DATE_COLUMNS = {"created_day", "day", "bonus_day"}
 
 
 async def dump(database) -> bytes:

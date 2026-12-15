@@ -210,12 +210,12 @@ async def main():
 
     # ---- qolgan admin bo'limlari ----
     games = await call(fakes.SUPER, "GET", "/api/admin/games")
-    assert len(games["games"]) == 13
+    assert len(games["games"]) == 16
     await call(fakes.SUPER, "POST", "/api/admin/games/flappy",
                {"unit_size": 1, "unit_reward": 2, "daily_limit": 500, "enabled": False})
     await call(1, "POST", "/api/games/flappy/start", {}, status=404)
     stats = await call(fakes.SUPER, "GET", "/api/admin/dashboard")
-    assert stats["totals"]["users"] >= 8 and len(stats["users"]) == 14 and len(stats["games"]) == 13
+    assert stats["totals"]["users"] >= 8 and len(stats["users"]) == 14 and len(stats["games"]) == 16
     for path in ("channels", "logs", "users", "users/2", "broadcasts", "admins", "promos"):
         await call(fakes.SUPER, "GET", f"/api/admin/{path}")
     await call(1, "GET", "/api/shop")
@@ -247,6 +247,50 @@ async def main():
         "HAVING u.balance <> COALESCE(SUM(t.amount), 0)")
     assert not mismatch, mismatch
     ok("barcha balanslar tranzaksiyalar yig'indisiga teng")
+
+    # ---- yangi o'yinlar, kunlik bonus, ketma-ket kunlar, vazifalar, daraja ----
+    await sql("DELETE FROM channels")
+    uid = 500
+    await call(uid, "GET", "/api/me")
+    data = await call(uid, "GET", "/api/rewards")
+    assert data["bonus"] == {"amounts": [20, 30, 40, 50, 60, 70, 100], "streak": 0, "day": 0, "claimed": False, "amount": 20}
+    codes = []
+
+    async def press(_):
+        codes.append(await raw(uid, "POST", "/api/rewards/bonus", {}))
+    in_threads(8, press)
+    assert codes.count(200) == 1 and await balance(uid) == 20, codes
+    today = ctx.settings.today()
+    await sql("UPDATE users SET bonus_day = :d WHERE id = :i", d=today - timedelta(days=1), i=uid)
+    await sql("UPDATE transactions SET idem_key = 'kecha' WHERE idem_key = :k", k=f"bonus:{uid}:{today}")
+    assert (await call(uid, "POST", "/api/rewards/bonus", {}))["reward"] == 30
+    await sql("UPDATE users SET bonus_day = :d WHERE id = :i", d=today - timedelta(days=3), i=uid)
+    after = (await call(uid, "GET", "/api/rewards"))["bonus"]
+    assert (after["streak"], after["day"], after["amount"]) == (0, 0, 20)
+    ok("kunlik bonus: parallel 8 bosishdan 1 tasi o'tdi, ketma-ket kunlar va uzilish")
+
+    await call(uid, "POST", "/api/rewards/tasks/play", {}, status=400)
+    await call(uid, "POST", "/api/rewards/tasks/yoq", {}, status=400)
+    for slug in ("ninja", "knife", "mole"):
+        sid, run = await play_through_api(uid, slug)
+        result = await call(uid, "POST", f"/api/sessions/{sid}/finish",
+                            {"ticks": run["ticks"], "inputs": run["inputs"], "score": 10**9})
+        assert result["score"] == run["score"] and result["reward"] > 0, (slug, result, run["score"])
+    data = await call(uid, "GET", "/api/rewards")
+    ready = [t for t in data["tasks"] if t["ready"]]
+    assert [t["key"] for t in ready][:2] == ["play", "variety"], data["tasks"]
+    before = await balance(uid)
+    for task in ready:
+        await call(uid, "POST", f"/api/rewards/tasks/{task['key']}", {})
+        await call(uid, "POST", f"/api/rewards/tasks/{task['key']}", {}, status=400)
+    assert await balance(uid) - before == sum(t["reward"] for t in ready)
+    me = await call(uid, "GET", "/api/me")
+    assert me["level"]["name"] == "Bronza" and me["level"]["next"] == 5000
+    await call(fakes.SUPER, "POST", "/api/admin/settings", {"referral_reward": 100, "daily_bonus": "1,2,x"}, status=400)
+    await call(fakes.SUPER, "POST", "/api/admin/settings", {"referral_reward": 100, "task_rewards": "1,2"}, status=400)
+    await call(fakes.SUPER, "POST", "/api/admin/settings", {"referral_reward": 100, "daily_bonus": "5, 10"})
+    assert (await call(uid, "GET", "/api/rewards"))["bonus"]["amounts"] == [5, 10]
+    ok(f"3 ta yangi o'yin, vazifalar ({len(ready)} tasi bajarildi, har biri bir marta), admin sozlamalari")
 
     limiter = RateLimiter(3, 60)
     for _ in range(3):

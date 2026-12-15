@@ -6,7 +6,7 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import CallbackQuery, Message
 
-from bot import flow, keyboards
+from bot import effects, flow, keyboards
 
 log = logging.getLogger("handlers")
 router = Router()
@@ -36,7 +36,7 @@ async def deliver(telegram, chat_id: int, replies: list, source=None) -> None:
             if item.edit and source is not None:
                 await source.edit_text(item.text, reply_markup=markup)
             else:
-                await telegram.bot.send_message(chat_id, item.text, reply_markup=markup)
+                await effects.send(telegram.bot, chat_id, item.text, item.effect, reply_markup=markup)
         except TelegramAPIError as exc:
             log.info("Javob yuborilmadi: %s", exc)
 

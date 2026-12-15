@@ -6,24 +6,24 @@ from html import escape
 from urllib.parse import quote
 
 from bot import panel
-from services import actions, admin, chatgames, games, promo, shop, users, wallet
+from services import actions, admin, chatgames, games, promo, rewards, shop, users, wallet
 from services.errors import AppError
 from services.i18n import GUIDE, LANGS, THEMES, T, tr, variants
 
-MENU = [["🎮 O'yinlar", "👤 Profil"], ["🛍 Do'kon", "💳 Achko sotib olish"], ["🏆 Reyting", "👥 Referal"],
+MENU = [["🎮 O'yinlar", "👤 Profil"], ["🎁 Kunlik bonus", "🎯 Vazifalar"], ["🛍 Do'kon", "💳 Achko sotib olish"], ["🏆 Reyting", "👥 Referal"],
         ["🎁 Promokod", "🆘 Support"], ["📖 Qo'llanma", "⚙️ Til va rang"]]
 ACTIONS = dict(zip([label for row in MENU for label in row],
-                   ["games", "profile", "shop", "buy", "top", "referral", "promo", "support", "guide", "settings"]))
+                   ["games", "profile", "bonus", "tasks", "shop", "buy", "top", "referral", "promo", "support", "guide", "settings"]))
 ACTIONS["⚙️ Admin"] = "admin"
 # Pastki tugmalar rangi (primary - ko'k, success - yashil, danger - qizil).
-MENU_STYLES = [["success", "primary"], ["danger", "success"], ["primary", "success"],
+MENU_STYLES = [["success", "primary"], ["danger", "success"], ["danger", "success"], ["primary", "success"],
                ["danger", "primary"], ["success", "danger"]]
 COMMANDS = {"profile": "profile", "balance": "balance", "games": "games", "top": "top", "referral": "referral",
             "shop": "shop", "help": "guide", "guide": "guide", "buy": "buy", "support": "support",
-            "lang": "settings", "promo": "promo", "admin": "admin"}
+            "lang": "settings", "promo": "promo", "admin": "admin", "bonus": "bonus", "tasks": "tasks"}
 COMMAND_LIST = [("start", "Boshlash"), ("profile", "Profil"), ("balance", "Balans"), ("games", "O'yinlar"),
                 ("top", "Reyting"), ("referral", "Referal"), ("shop", "Do'kon"), ("buy", "Achko sotib olish"),
-                ("promo", "Promokod"), ("support", "Support"), ("guide", "Qo'llanma"), ("lang", "Til va rang"),
+                ("promo", "Promokod"), ("bonus", "Kunlik bonus"), ("tasks", "Vazifalar"), ("support", "Support"), ("guide", "Qo'llanma"), ("lang", "Til va rang"),
                 ("help", "Yordam")]
 ARROWS = {3: "⬆️", 1: "⬅️", 2: "➡️", 4: "⬇️"}
 
@@ -35,6 +35,7 @@ class Reply:
     menu: list | None = None       # pastki klaviatura
     edit: bool = False             # bosilgan xabarni yangilash
     alert: str | None = None
+    effect: str | None = None      # Telegram xabar animatsiyasi
 
 
 def num(value) -> str:
@@ -74,7 +75,7 @@ def style_of(button: tuple) -> str | None:
 
 def note(lang: str, row: dict) -> str:
     titles = {"referral": "Referal bonusi", "order": "Buyurtma", "refund": "Qaytarildi", "admin": "Admin",
-              "topup": "Achko xaridi"}
+              "topup": "Achko xaridi", "bonus": "Kunlik bonus", "task": "Vazifa mukofoti"}
     if row["kind"] in titles:
         return tr(lang, titles[row["kind"]])
     return row["note"]
@@ -115,7 +116,7 @@ async def gate(ctx, user: dict) -> list[Reply] | None:
 async def welcome(ctx, user: dict) -> list[Reply]:
     lang = user["lang"] or "uz"
     return [Reply(tr(lang, "👋 Salom, <b>{name}</b>!\n💰 Balans: <b>{balance}</b> achko\n\nPastdagi menyudan tanlang.",
-                     name=escape(user["first_name"]), balance=num(user["balance"])), menu=await menu_for(ctx, user)),
+                     name=escape(user["first_name"]), balance=num(user["balance"])), menu=await menu_for(ctx, user), effect="party"),
             Reply("✨", [[(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx))]])]
 
 
@@ -151,6 +152,8 @@ async def screen(ctx, user: dict, name: str) -> list[Reply]:
     if name == "promo":
         await set_state(ctx, uid, "promo")
         return [Reply(tr(lang, "🎁 Promokodni yuboring:"), [[(tr(lang, "Bekor qilish"), "cb", "cancel")]])]
+    if name in ("bonus", "tasks"):
+        return await rewards_screen(ctx, uid, lang, name)
     async with ctx.database.tx() as db:
         user = await db.one("SELECT * FROM users WHERE id = :i", i=uid)
         if name == "balance":
@@ -160,6 +163,7 @@ async def screen(ctx, user: dict, name: str) -> list[Reply]:
             text = tr(lang, "👤 <b>{name}</b>\n🆔 <code>{id}</code>\n💰 {balance} achko\n🏆 O'rin: {rank}\n👥 Referallar: {refs}",
                       name=escape(user["first_name"]), id=uid, balance=num(user["balance"]),
                       rank=await users.rank(db, uid), refs=stats["active"])
+            text += "\n" + level_line(lang, await rewards.level(db, uid))
             return [Reply(text, [[(tr(lang, "📜 Achkolar tarixi"), "cb", "history"),
                                   (tr(lang, "📦 Buyurtmalarim"), "cb", "orders")],
                                  [(tr(lang, "📱 Ilovani ochish"), "app", app_url(ctx, "profile"))]])]
@@ -211,6 +215,46 @@ async def screen(ctx, user: dict, name: str) -> list[Reply]:
                      f"{tr(lang, shop.STATUSES[o['status']])}" for o in rows[:15]]
             return [Reply("\n".join(lines) or tr(lang, "Hozircha bo'sh."))]
     return [Reply(tr(lang, "Menyudan tanlang."), menu=await menu_for(ctx, user))]
+
+
+# ---------------- bonus va vazifalar ----------------
+def level_line(lang: str, level: dict) -> str:
+    bar = "▰" * (level["percent"] // 10) + "▱" * (10 - level["percent"] // 10)
+    goal = f" {num(level['total'])}/{num(level['next'])}" if level["next"] else ""
+    return f"{level['icon']} {tr(lang, level['name'])}\n{bar}{goal}"
+
+
+async def rewards_screen(ctx, uid: int, lang: str, name: str) -> list[Reply]:
+    async with ctx.database.tx() as db:
+        data = await rewards.status(db, ctx.settings, uid)
+    if name == "bonus":
+        b = data["bonus"]
+        days = []
+        for i, amount in enumerate(b["amounts"]):
+            mark = "✅" if i < b["day"] or (i == b["day"] and b["claimed"]) else "👉" if i == b["day"] else "🔒"
+            days.append(f"{mark} {tr(lang, '{n}-kun', n=i + 1)}: {amount}")
+        text = tr(lang, "🎁 <b>Kunlik bonus</b>\nHar kuni kiring, mukofot oshib boradi. Bir kun o'tkazsangiz boshidan.")
+        button = ((tr(lang, "✅ Bugun olindi"), "cb", "noop") if b["claimed"]
+                  else (tr(lang, "🎁 Olish: +{n}", n=b["amount"]), "cb", "bonus:claim", "success"))
+        return [Reply(text + "\n\n" + "\n".join(days), [[button]])]
+    lines, rows = [], []
+    for task in data["tasks"]:
+        mark = "✅" if task["claimed"] else "🎁" if task["ready"] else "⏳"
+        lines.append(f"{mark} {tr(lang, task['title'])} — {task['progress']}/{task['target']} (+{task['reward']})")
+        if task["ready"] and not task["claimed"]:
+            rows.append([(tr(lang, "🎁 Olish: +{n}", n=task["reward"]), "cb", f"task:{task['key']}", "success")])
+    rows.append([(tr(lang, "🎮 O'yinlar"), "cb", "games")])
+    return [Reply(tr(lang, "🎯 <b>Kunlik vazifalar</b>") + "\n\n" + "\n".join(lines), rows)]
+
+
+async def claim(ctx, user: dict, kind: str, key: str = "") -> list[Reply]:
+    uid, lang = user["id"], user["lang"] or "uz"
+    await users.require_subscription(ctx.database, ctx.telegram, uid)
+    async with ctx.database.tx() as db:
+        result = await (rewards.claim_bonus(db, ctx.settings, uid) if kind == "bonus"
+                        else rewards.claim_task(db, ctx.settings, uid, key))
+    return [Reply(tr(lang, "🎉 +{reward} achko! Balans: {balance}", reward=num(result["reward"]),
+                     balance=num(result["balance"])), effect="party")]
 
 
 # ---------------- 2048 chatda ----------------
@@ -333,6 +377,8 @@ async def chat_game(ctx, user: dict, data: str) -> list[Reply]:
     reply.buttons = [[(b[0], "cb", "noop", b[3]) for b in row] for row in reply.buttons]
     reply.buttons.append([(tr(lang, "↻ Qayta boshlash"), "cb", f"mg:new:{game}", "success")])
     reply.text = text
+    if state["over"] == "win":
+        return [reply, Reply("🏆", effect="party")]
     return [reply]
 
 
@@ -457,6 +503,12 @@ async def callback(ctx, user: dict, data: str) -> list[Reply]:
         return [Reply(tr(lang, "Bekor qilindi."), edit=True)]
     if data in ("history", "orders", "top", "topref"):
         return await screen(ctx, user, data)
+    if data == "bonus:claim":
+        return await claim(ctx, user, "bonus")
+    if kind == "task":
+        return await claim(ctx, user, "task", value)
+    if data == "games":
+        return await screen(ctx, user, "games")
     if data.startswith("g:"):
         return await game_2048(ctx, user, data)
     if data.startswith("mg:"):

@@ -35,6 +35,7 @@ function openGame(info, onClose) {
   let game = G[slug](1), session = null, running = false, busy = false, log = [], ticks = 0, queue = [], paddle = null,
     lastPaddle = null, raf = 0, last = 0, acc = 0, best = info.best;
 
+  FX.clear();
   $('#overlay').innerHTML = `<div class="game"><div class="wrap">
     <div class="row"><button id="gBack">${T('← Orqaga')}</button><b class="grow">${esc(info.icon)} ${esc(T(info.title))}</b>
     <button id="gSound"></button></div>
@@ -108,6 +109,7 @@ function openGame(info, onClose) {
       session = null; best = r.best; $('#gBest').textContent = num(best);
       box.innerHTML = `<b>${T('Natija')}: ${num(r.score)}</b><br>${T('Mukofot')}: +${num(r.reward)} ${T('achko')}<br>${T('Balans')}: ${num(r.balance)}${r.limit_reached ? `<br><span class="muted">${T('Kunlik limitga yetildi.')}</span>` : ''}`;
       history();
+      if (r.reward > 0) FX.confetti();
     } catch (e) {
       box.innerHTML = `${esc(e.message)}<br><button id="gRetry">${T('Qayta yuborish')}</button>`;
       $('#gRetry').onclick = finish;
@@ -120,21 +122,33 @@ function openGame(info, onClose) {
     return [(e.clientX - r.left) * 360 / r.width, (e.clientY - r.top) * 540 / r.height];
   };
   const movePaddle = x => { paddle = Math.max(0, Math.min(360, Math.round(x / 4) * 4)); };
+  const slice = (x, y) => {
+    const q = (v, max) => Math.floor(Math.max(0, Math.min(max, v)) / 4);
+    if (!running) return;
+    const code = 1000 + q(x, 360) * 1000 + q(y, 540);
+    if (queue.length) queue[queue.length - 1] = code; else queue.push(code);   // kadrga bitta nuqta
+  };
   let down = null;
   canvas.onpointerdown = e => {
     e.preventDefault();
     const [x, y] = pointer(e); down = [x, y];
-    if (slug === 'flappy' || slug === 'stack') input(5);
+    if (slug === 'flappy' || slug === 'stack' || slug === 'knife') input(5);
     else if (slug === 'racer') input(x < 180 ? 1 : 2);
     else if (slug === 'memory') { const k = game.cardAt(x, y); if (k >= 0) input(100 + k); }
+    else if (slug === 'mole') { const k = game.holeAt(x, y); if (k >= 0) input(100 + k); }
+    else if (slug === 'ninja') slice(x, y);
     else if (DRAG.includes(slug)) movePaddle(x);
   };
-  canvas.onpointermove = e => { if (down && DRAG.includes(slug)) movePaddle(pointer(e)[0]); };
+  canvas.onpointermove = e => {
+    if (!down) return;
+    if (DRAG.includes(slug)) movePaddle(pointer(e)[0]);
+    else if (slug === 'ninja') slice(...pointer(e));
+  };
   canvas.onpointercancel = () => { down = null; };
   canvas.onpointerup = e => {
     if (!down) return;
     const [x, y] = pointer(e), dx = x - down[0], dy = y - down[1]; down = null;
-    if (slug === 'racer') return;
+    if (slug === 'racer' || slug === 'ninja') return;
     if (PADS[slug] && Math.max(Math.abs(dx), Math.abs(dy)) > 25) input(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 4));
     else if (slug === 'tetris') input(5);
   };

@@ -16,6 +16,8 @@ SETTINGS = {  # kalit: (nom, kerakli ruxsat, so'rov matni)
     "order_chat": ("📢 Buyurtma kanali", "super", "@kanal yoki -100... yuboring (bot kanalda admin bo'lsin):"),
     "referral_reward": ("👥 Referal mukofoti", "games", "Referal uchun necha achko? Son yuboring:"),
     "announce_chat": ("🎁 Promo e'lon kanali", "games", "@kanal yuboring:"),
+    "daily_bonus": ("📅 Kunlik bonus", "games", "1-kundan boshlab achkolar, masalan 20,30,40,50,60,70,100:"),
+    "task_rewards": ("🎯 Vazifa mukofotlari", "games", "3 ta vazifa uchun achko, masalan 20,30,50:"),
 }
 MENU = [("📊 Statistika", "stats", "a:stats", "primary"), ("🛒 Buyurtmalar", "orders", "a:ord:pending", "success"),
         ("💳 To'lovlar", "topup", "a:pay", "success"), ("🆘 Support", "support", "a:sup", "danger"),

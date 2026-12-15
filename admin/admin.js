@@ -133,11 +133,13 @@ const pages = {
   async games() {
     const d = await api('/api/admin/games');
     view().innerHTML = `<div class="card"><b>Umumiy</b><label class="muted">Referal mukofoti</label><input id="ref" type="number" value="${esc(d.settings.referral_reward)}">
+      <label class="muted">Kunlik bonus (1-kundan, vergul bilan)</label><input id="dbonus" value="${esc(d.settings.daily_bonus)}">
+      <label class="muted">3 ta vazifa mukofoti (vergul bilan)</label><input id="trew" value="${esc(d.settings.task_rewards)}">
       <label class="muted">Promokod e'lon kanali (@kanal)</label><input id="chat" value="${esc(d.settings.announce_chat)}"><button class="primary" id="saveS">Saqlash</button></div>
       ${d.games.map(g => `<div class="card"><b>${esc(g.icon)} ${esc(g.title)}</b><label class="muted">Necha natija uchun</label><input id="us_${g.slug}" type="number" value="${g.unit_size}">
       <label class="muted">Necha achko</label><input id="ur_${g.slug}" type="number" value="${g.unit_reward}"><label class="muted">Kunlik limit</label><input id="dl_${g.slug}" type="number" value="${g.daily_limit}">
       <p><label><input type="checkbox" id="en_${g.slug}" ${g.enabled ? 'checked' : ''}>Yoqilgan</label></p><button data-g="${g.slug}">Saqlash</button></div>`).join('')}`;
-    on('#saveS', () => act(() => api('/api/admin/settings', 'POST', { referral_reward: val('ref'), announce_chat: val('chat') }), 'Saqlandi'));
+    on('#saveS', () => act(() => api('/api/admin/settings', 'POST', { referral_reward: val('ref'), announce_chat: val('chat'), daily_bonus: val('dbonus'), task_rewards: val('trew') }), 'Saqlandi'));
     on('[data-g]', el => { const s = el.dataset.g; return act(() => api('/api/admin/games/' + s, 'POST', { unit_size: val('us_' + s), unit_reward: val('ur_' + s), daily_limit: val('dl_' + s), enabled: $('#en_' + s).checked }), 'Saqlandi'); });
   },
   async admins() {

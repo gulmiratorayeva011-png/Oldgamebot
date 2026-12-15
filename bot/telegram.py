@@ -8,7 +8,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramRetryAfter
 from aiogram.types import (BotCommand, BotCommandScopeChat, BufferedInputFile, InlineKeyboardButton,
                            InlineKeyboardMarkup, MenuButtonWebApp, WebAppInfo)
 
-from bot import keyboards
+from bot import effects, keyboards
 from bot.flow import COMMAND_LIST
 from services.i18n import tr
 
@@ -45,7 +45,8 @@ class Telegram:
         return str(getattr(member.status, "value", member.status)) in {"administrator", "creator"}
 
     async def send(self, chat_id, text: str, photo: str = "", button_text: str = "",
-                   button_url: str = "", html: bool = True, buttons: list | None = None) -> bool:
+                   button_url: str = "", html: bool = True, buttons: list | None = None,
+                   effect: str | None = None) -> bool:
         markup = keyboards.inline(buttons) if buttons else None
         if button_text and button_url:
             markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=button_text, url=button_url)]])
@@ -55,7 +56,7 @@ class Telegram:
                 if photo:
                     await self.bot.send_photo(chat_id, photo, caption=text, reply_markup=markup, **extra)
                 else:
-                    await self.bot.send_message(chat_id, text, reply_markup=markup, **extra)
+                    await effects.send(self.bot, chat_id, text, effect, reply_markup=markup, **extra)
                 return True
             except TelegramRetryAfter as exc:
                 await asyncio.sleep(exc.retry_after + 1)

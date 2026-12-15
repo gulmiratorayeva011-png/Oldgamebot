@@ -83,7 +83,7 @@ async def set_order_status(ctx, admin_id: int, order_id: int, status: str) -> di
               status=tr(lang, shop.STATUSES[status]))
     if status == "cancelled":
         text += "\n" + tr(lang, "{price} achko hisobingizga qaytarildi.", price=order["price"])
-    await ctx.telegram.send(order["user_id"], text, html=False)
+    await ctx.telegram.send(order["user_id"], text, html=False, effect="party" if status == "done" else None)
     posted = None
     if status == "done" and channel:
         # Kanalda username qisman yashiriladi.
@@ -199,7 +199,8 @@ async def decide_topup(ctx, admin_id: int, topup_id: int, approve: bool) -> None
         lang = await lang_of(db, item["user_id"])
     message = ("✅ To'lov #{id} tasdiqlandi: +{amount} achko." if approve
                else "❌ To'lov #{id} rad etildi. Savol bo'lsa Support'ga yozing.")
-    await ctx.telegram.send(item["user_id"], tr(lang, message, id=topup_id, amount=item["amount"]), html=False)
+    await ctx.telegram.send(item["user_id"], tr(lang, message, id=topup_id, amount=item["amount"]), html=False,
+                            effect="party" if approve else None)
 
 
 # ---------------- support ----------------

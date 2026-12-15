@@ -4,7 +4,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from services import actions, admin, broadcast, games, promo, shop, users, wallet
+from services import actions, admin, broadcast, games, promo, rewards, shop, users, wallet
 from services.i18n import LANGS, THEMES, tr
 from services.errors import AppError
 from services.security import RateLimiter, verify_init_data
@@ -139,7 +139,28 @@ async def me(r: Request):
             "bot_link": f"https://t.me/{r.ctx.telegram.bot_username}",
             "channels": missing,
             "is_admin": identity is not None,
+            "level": await rewards.level(db, r.uid),
         }
+
+
+@route("GET", "/api/rewards")
+async def rewards_view(r: Request):
+    async with r.tx() as db:
+        return await rewards.status(db, r.ctx.settings, r.uid)
+
+
+@route("POST", "/api/rewards/bonus")
+async def rewards_bonus(r: Request):
+    await users.require_subscription(r.ctx.database, r.ctx.telegram, r.uid)
+    async with r.tx() as db:
+        return await rewards.claim_bonus(db, r.ctx.settings, r.uid)
+
+
+@route("POST", "/api/rewards/tasks/{key}")
+async def rewards_task(r: Request):
+    await users.require_subscription(r.ctx.database, r.ctx.telegram, r.uid)
+    async with r.tx() as db:
+        return await rewards.claim_task(db, r.ctx.settings, r.uid, r.params["key"])
 
 
 @route("GET", "/api/games")
@@ -468,13 +489,19 @@ async def admin_game_save(r: Request):
 @route("POST", "/api/admin/settings", "games")
 async def admin_settings(r: Request):
     reward = as_int(r.body.get("referral_reward"), "referal mukofoti")
+    extra = []
+    for key, count in (("daily_bonus", None), ("task_rewards", len(rewards.TASKS))):
+        if r.body.get(key):
+            value = str(r.body[key]).replace(" ", "")
+            rewards.parse_amounts(value, count)
+            extra.append((key, value))
     chat = str(r.body.get("announce_chat", "")).strip()
     if not 0 <= reward <= 1_000_000:
         raise AppError("Referal mukofoti noto'g'ri.")
     if chat and not re.fullmatch(r"@[A-Za-z0-9_]{4,32}|-100\d{5,20}", chat):
         raise AppError("E'lon kanali: @username yoki -100... ID.")
     async with r.tx() as db:
-        for key, value in (("referral_reward", str(reward)), ("announce_chat", chat)):
+        for key, value in (("referral_reward", str(reward)), ("announce_chat", chat), *extra):
             await db.all("INSERT INTO settings (key, value) VALUES (:k, :v) "
                          "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", k=key, v=value)
         await admin.log_action(db, r.uid, "settings", f"{reward} {chat}")

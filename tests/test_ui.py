@@ -85,10 +85,10 @@ def main():
         page.screenshot(path=SHOTS / "lang.png")
         page.click("[data-lang=uz]")
         page.wait_for_selector(".tile")
-        assert page.locator(".tile").count() == 11
+        assert page.locator(".tile").count() == 14
         page.screenshot(path=SHOTS / "home.png")
 
-        for index in range(11):
+        for index in range(14):
             page.click("nav button[data-t=games]")
             page.wait_for_selector(".tile")
             page.locator(".tile").nth(index).click()
@@ -105,7 +105,7 @@ def main():
                 page.click("#gEnd")
             page.wait_for_selector("#gResult >> text=Balans", timeout=15000)
             page.click("#gBack")
-        print("OK brauzerda 11 ta o'yin ochildi, o'ynaldi va server natijani qabul qildi")
+        print("OK brauzerda 14 ta o'yin ochildi, o'ynaldi va server natijani qabul qildi")
 
         async def give():
             async with database.tx() as db:
@@ -161,7 +161,21 @@ def main():
         page.wait_for_selector(".cardno")
         page.screenshot(path=SHOTS / "pay.png")
         run_async(lambda: api.actions.submit_receipt(ctx, 77, "file-ui", "uid-ui"))
+        page.click("nav button[data-t=home]")
+        page.click("[data-go=rewards]")
+        page.wait_for_selector("#bonus")
+        page.click("#bonus")
+        page.wait_for_selector("#bonus[disabled]")
+        page.wait_for_timeout(500)
+        page.screenshot(path=SHOTS / "rewards.png")
+        assert page.evaluate("document.documentElement.scrollWidth") <= 390
         open_sub("settings", ".swatch")
+        for kind in ("stars", "bubbles", "snow", "off", "aurora"):
+            page.click(f"[data-fx={kind}]")
+            page.wait_for_selector(f"[data-fx={kind}].on")
+            page.wait_for_timeout(600)
+            page.screenshot(path=SHOTS / f"fx-{kind}.png")
+        print("OK bonus olindi, 5 xil fon effekti")
         for theme in ("ocean", "violet", "sunset", "rose", "gold", "emerald"):
             page.click(f"[data-theme-pick={theme}]")
             page.wait_for_function(f"document.documentElement.dataset.theme === '{theme}'")

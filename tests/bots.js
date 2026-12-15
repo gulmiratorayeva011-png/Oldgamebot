@@ -13,6 +13,14 @@ function policy(slug, g, t, r) {
   if (slug === 'memory') return t % 25 === 0 ? [100 + Math.floor(r() * 16)] : [];
   if (slug === 'galaxy') { const e = g.target(); return [100 + Math.round(e === null ? 180 : e)]; }
   if (slug === 'jumper') return [100 + Math.round(g.target())];
+  if (slug === 'knife') return g.safe() ? [5] : [];
+  if (slug === 'mole') { const m = g.moles(); return t % 12 === 0 && m.length ? [100 + m[0]] : []; }
+  if (slug === 'ninja') {
+    const f = g.items().find(f => !g.bombs().some(b => Math.abs(b.x - f.x) < 80 && Math.abs(b.y - f.y) < 80));
+    if (!f || t % 9 > 1) return [];
+    const x = Math.max(0, Math.min(360, f.x + (t % 9 ? 34 : -34))), y = Math.max(0, f.y);
+    return [1000 + Math.floor(x / 4) * 1000 + Math.floor(y / 4)];
+  }
   if (slug === 'racer') { const d = g.advice(); return d && t % 4 === 0 ? [d] : []; }
   if (slug === 'stack') return g.aligned() && t % 3 === 0 ? [5] : [];
   return t % 7 === 0 ? [1 + Math.floor(r() * (slug === 'tetris' ? 6 : 4))] : [];

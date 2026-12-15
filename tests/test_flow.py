@@ -186,10 +186,30 @@ async def main():
 
     # ---- ranglar ----
     menu = (await flow.command(ctx, tg(boss), "admin"))
-    assert flow.menu("uz", True)[-1] == [("⚙️ Admin", "primary")] and len(flow.menu("uz")) == 5
+    assert flow.menu("uz", True)[-1] == [("⚙️ Admin", "primary")] and len(flow.menu("uz")) == 6
     assert {style for row in flow.menu("uz") for _, style in row} == {"primary", "success", "danger"}
     assert flow.style_of(("❌ Rad etish", "cb", "x")) == "danger" and flow.style_of(("·", "cb", "noop")) is None
     ok("rangli tugmalar")
+
+    # ---- kunlik bonus va vazifalar botda ----
+    gift = 12
+    await flow.start(ctx, tg(gift))
+    await flow.callback(ctx, tg(gift), "lang:uz")
+
+    async def gift_balance():
+        return (await sql("SELECT balance FROM users WHERE id = :i", i=gift))[0]["balance"]
+    replies = await flow.text(ctx, tg(gift), "🎁 Kunlik bonus")
+    assert "bonus:claim" in data_buttons(replies)
+    replies = await flow.callback(ctx, tg(gift), "bonus:claim")
+    assert any(r.effect == "party" for r in replies), texts(replies)
+    assert await gift_balance() == 20
+    await flow.callback(ctx, tg(gift), "bonus:claim")
+    assert await gift_balance() == 20
+    assert "0/3" in texts(await flow.command(ctx, tg(gift), "tasks"))
+    await flow.callback(ctx, tg(gift), "task:play")
+    assert await gift_balance() == 20
+    assert "Bronza" in texts(await flow.text(ctx, tg(gift), "👤 Profil"))
+    ok("kunlik bonus kuniga bir marta, bajarilmagan vazifa to'lanmaydi, daraja ko'rinadi")
 
     # ---- buyurtma tugmalari botda ----
     async def new_order(rid):
@@ -317,7 +337,7 @@ async def main():
     total = (await sql("SELECT COALESCE(SUM(reward), 0) AS s FROM scores WHERE game = 'xo'"))[0]["s"]
     assert wins and total == min(200, wins * 20), (wins, total)
     codes = (await call(user, "GET", "/api/games"))
-    assert len(codes) == 11 and not {"mines", "xo"} & {g["slug"] for g in codes}
+    assert len(codes) == 14 and not {"mines", "xo"} & {g["slug"] for g in codes}
     ok(f"Minalar va X-O chatda (X-O da {wins}/40 yutuq), mina joylari yashirin, kunlik limit")
 
     mismatch = await sql(

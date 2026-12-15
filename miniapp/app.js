@@ -3,7 +3,7 @@ const THEMES = [['emerald', 'Zumrad', '#16a34a', '#4ade80'], ['ocean', 'Okean', 
 const LANGS = [['uz', '🇺🇿 O\'zbekcha'], ['ru', '🇷🇺 Русский'], ['en', '🇬🇧 English']];
 const TABS = [['home', '🏠', 'Asosiy'], ['games', '🎮', 'O\'yinlar'], ['top', '🏆', 'Reyting'], ['shop', '🛍', 'Do\'kon'], ['profile', '👤', 'Profil']];
 // Ichki sahifalar va ular pastki menyuda qaysi bo'limga tegishli.
-const SUB = { referral: 'profile', support: 'profile', guide: 'profile', settings: 'profile', buy: 'shop' };
+const SUB = { rewards: 'home', referral: 'profile', support: 'profile', guide: 'profile', settings: 'profile', buy: 'shop' };
 let tab = new URLSearchParams(location.search).get('tab') || 'home';
 let me = null, topMode = 'balance';
 
@@ -40,16 +40,31 @@ function copy(text) {
   navigator.clipboard ? navigator.clipboard.writeText(text).then(() => toast(T('Nusxalandi')), fail) : fail();
 }
 function historyNote(t) {
-  const names = { referral: 'Referal bonusi', order: 'Buyurtma', refund: 'Qaytarildi', admin: 'Admin', topup: 'Achko xaridi' };
+  const names = { referral: 'Referal bonusi', order: 'Buyurtma', refund: 'Qaytarildi', admin: 'Admin', topup: 'Achko xaridi', bonus: 'Kunlik bonus', task: 'Vazifa mukofoti' };
   return names[t.kind] ? T(names[t.kind]) : t.note;
+}
+
+const FX_NAMES = { aurora: 'Shafaq nuri', stars: 'Yulduzlar', bubbles: 'Pufakchalar', snow: 'Qor', off: 'O\'chirilgan' };
+const levelBar = l => `<div class="level"><b>${l.icon} ${T(l.name)}</b><span>${num(l.total)}${l.next ? ' / ' + num(l.next) : ''}</span></div>
+  <div class="bar"><i style="width:${l.percent}%"></i></div>`;
+
+async function claim(path) {
+  try {
+    const r = await api(path, 'POST', {});
+    FX.confetti(); toast(T('+{n} achko!', { n: num(r.reward) })); render();
+  } catch (e) { toast(e.message); }
 }
 
 const views = {
   async home() {
     const games = me.channels.length ? [] : await api('/api/games');
+    const rewards = me.channels.length ? null : await api('/api/rewards');
+    const open = rewards ? rewards.tasks.filter(t => t.ready && !t.claimed).length + (rewards.bonus.claimed ? 0 : 1) : 0;
     const quick = [['buy', '💳', 'Sotib olish'], ['referral', '👥', 'Referal'], ['support', '🆘', 'Support'], ['guide', '📖', 'Qo\'llanma']];
     return { html: header() + `<div class="hero"><div class="label">${T('Achko balansi')}</div><div class="big">${num(me.user.balance)}</div>
-      <div class="label">🏆 ${T('Reytingda {n}-o\'rin', { n: num(me.rank) })}</div><span class="orb a"></span><span class="orb b"></span></div>
+      <div class="label">🏆 ${T('Reytingda {n}-o\'rin', { n: num(me.rank) })}</div>${levelBar(me.level)}<span class="orb a"></span><span class="orb b"></span></div>
+      ${rewards ? `<div class="card row gold" data-go="rewards"><div class="gift small-gift">🎁</div><div class="grow"><b>${T('Bonus va vazifalar')}</b>
+      <div class="muted">${rewards.bonus.claimed ? T('{n} kun ketma-ket', { n: rewards.bonus.streak }) : T('Bugungi bonus: +{n}', { n: rewards.bonus.amount })}</div></div>${open ? `<span class="dot">${open}</span>` : '›'}</div>` : ''}
       <div class="quick">${quick.map(q => `<button data-go="${q[0]}"><span>${q[1]}</span>${T(q[2])}</button>`).join('')}</div>` + (me.channels.length ? locked() :
       `<div class="card promo"><b>🎁 ${T('Promokod')}</b><div class="inline"><input id="code" placeholder="${T('Kodni kiriting')}" maxlength="32"><button class="primary" id="redeem">${T('Faollashtirish')}</button></div></div>
        <h2>${T('O\'yinlar')}</h2>${gameTiles(games)}`), bind() {
@@ -60,6 +75,22 @@ const views = {
         catch (e) { toast(e.message); }
       };
     } };
+  },
+  async rewards() {
+    if (me.channels.length) return { html: title('🎁', T('Bonus va vazifalar')) + locked() };
+    const r = await api('/api/rewards'), b = r.bonus;
+    const days = b.amounts.map((a, i) => {
+      const done = i < b.day || (i === b.day && b.claimed);
+      return `<div class="day ${done ? 'done' : i === b.day ? 'today' : ''}">${T('{n}-kun', { n: i + 1 })}<b>${done ? '✅' : '🎁'}</b>+${a}</div>`;
+    }).join('');
+    return { html: title('🎁', T('Bonus va vazifalar')) + `<div class="card"><b>${T('Kunlik bonus')}</b><div class="muted">${T('Har kuni kiring, mukofot oshib boradi.')}</div>
+      <div class="days">${days}</div><button class="primary wide" id="bonus" ${b.claimed ? 'disabled' : ''}>${b.claimed ? T('✅ Bugun olindi') : T('Olish: +{n}', { n: b.amount })}</button></div>
+      <h2>${T('Kunlik vazifalar')}</h2>` + r.tasks.map(t => `<div class="card row"><div class="grow"><b>${T(t.title)}</b><div class="bar"><i style="width:${t.progress / t.target * 100}%"></i></div>
+      <div class="muted">${t.progress}/${t.target}</div></div>${t.claimed ? '✅' : `<button class="${t.ready ? 'primary' : ''}" data-task="${t.key}" ${t.ready ? '' : 'disabled'}>+${t.reward}</button>`}</div>`).join(''),
+      bind() {
+        $('#bonus').onclick = () => claim('/api/rewards/bonus');
+        document.querySelectorAll('[data-task]').forEach(el => { el.onclick = () => claim('/api/rewards/tasks/' + el.dataset.task); });
+      } };
   },
   async games() {
     if (me.channels.length) return { html: header() + locked() };
@@ -154,7 +185,7 @@ const views = {
   },
   async guide() {
     const items = [['💰', 'Achko yig\'ish', 'O\'yin o\'ynang, do\'st taklif qiling yoki promokod kiriting.'],
-      ['🎮', 'O\'yinlar', 'Ilovada 11 ta o\'yin, chatda 2048, Minalar va X-O. Har birida kunlik limit bor.'],
+      ['🎮', 'O\'yinlar', 'Ilovada 14 ta o\'yin, chatda 2048, Minalar va X-O. Har birida kunlik limit bor.'],
       ['💳', 'Achko sotib olish', 'Paket tanlang, kartaga to\'lang, chek rasmini botga yuboring. Admin tasdiqlaydi.'],
       ['🛍', 'Do\'kon', 'Stars yoki Premium tanlang va username yozing. Admin bajargach xabar keladi.'],
       ['👥', 'Referal', 'Havolangizni ulashing, yangi do\'st uchun achko olasiz.'],
@@ -163,8 +194,10 @@ const views = {
   },
   async settings() {
     return { html: title('⚙️', T('Til va rang')) + `<h2>${T('Til')}</h2><div class="card">${LANGS.map(l => `<button class="wide choice ${l[0] === LANG ? 'on' : ''}" data-lang="${l[0]}">${l[1]}</button>`).join('')}</div>
-      <h2>${T('Rang')}</h2><div class="grid">${THEMES.map(t => `<button class="swatch ${t[0] === me.user.theme ? 'on' : ''}" data-theme-pick="${t[0]}" style="background:linear-gradient(135deg,${t[2]},${t[3]})">${t[0] === me.user.theme ? '✓ ' : ''}${T(t[1])}</button>`).join('')}</div>`,
+      <h2>${T('Rang')}</h2><div class="grid">${THEMES.map(t => `<button class="swatch ${t[0] === me.user.theme ? 'on' : ''}" data-theme-pick="${t[0]}" style="background:linear-gradient(135deg,${t[2]},${t[3]})">${t[0] === me.user.theme ? '✓ ' : ''}${T(t[1])}</button>`).join('')}</div>
+      <h2>${T('Fon effekti')}</h2><div class="chips">${FX.KINDS.map(k => `<button class="${k === FX.kind ? 'on' : ''}" data-fx="${k}">${T(FX_NAMES[k])}</button>`).join('')}</div>`,
       bind() {
+        document.querySelectorAll('[data-fx]').forEach(b => { b.onclick = () => { FX.set(b.dataset.fx); render(); }; });
         document.querySelectorAll('[data-theme-pick]').forEach(b => { b.onclick = () => save({ theme: b.dataset.themePick }); });
       } };
   },
@@ -172,7 +205,7 @@ const views = {
     const history = await api('/api/history');
     const menu = [['referral', '👥', 'Referal'], ['buy', '💳', 'Achko sotib olish'], ['support', '🆘', 'Support'], ['guide', '📖', 'Qo\'llanma'], ['settings', '🎨', 'Til va rang']];
     return { html: `<div class="hero profile">${avatar(me.user)}<div class="mid">${esc(me.user.first_name)}</div>
-      <div class="label">${me.user.username ? '@' + esc(me.user.username) + ' · ' : ''}ID ${esc(me.user.id)}</div><span class="orb a"></span><span class="orb b"></span></div>
+      <div class="label">${me.user.username ? '@' + esc(me.user.username) + ' · ' : ''}ID ${esc(me.user.id)}</div>${levelBar(me.level)}<span class="orb a"></span><span class="orb b"></span></div>
       <div class="stats3"><div class="card"><b>${num(me.user.balance)}</b>${T('Balans')}</div><div class="card"><b>${num(me.rank)}</b>${T('O\'rin')}</div><div class="card"><b>${num(me.referrals.active)}</b>${T('Referal')}</div></div>
       <div class="card menu">${menu.map(m => `<button data-go="${m[0]}"><span>${m[1]}</span><span class="grow">${T(m[2])}</span>›</button>`).join('')}
       ${me.is_admin ? `<button id="adm"><span class="grow">${T('⚙️ Admin panel')}</span>›</button>` : ''}</div>
@@ -190,6 +223,7 @@ function appearance() {
   LANG = me.user.lang || 'uz';
   document.documentElement.lang = LANG;
   document.documentElement.dataset.theme = me.user.theme;
+  FX.apply();
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (tg && tg.isVersionAtLeast && tg.isVersionAtLeast('6.1')) { tg.setHeaderColor(color); tg.setBackgroundColor(color); }
 }

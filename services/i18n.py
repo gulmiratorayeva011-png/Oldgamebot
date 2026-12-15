@@ -122,6 +122,21 @@ T = {
     "Buyurtma": ("Заказ", "Order"), "Qaytarildi": ("Возврат", "Refund"), "Admin": ("Админ", "Admin"),
     "Achko xaridi": ("Покупка очков", "Points purchase"),
     # yangi o'yinlar
+    "🎁 Kunlik bonus": ("🎁 Ежедневный бонус", "🎁 Daily bonus"), "🎯 Vazifalar": ("🎯 Задания", "🎯 Tasks"),
+    "Kunlik bonus": ("Ежедневный бонус", "Daily bonus"), "Vazifalar": ("Задания", "Tasks"), "Vazifa mukofoti": ("Награда за задание", "Task reward"),
+    "{n}-kun": ("День {n}", "Day {n}"),
+    "🎁 <b>Kunlik bonus</b>\nHar kuni kiring, mukofot oshib boradi. Bir kun o'tkazsangiz boshidan.":
+        ("🎁 <b>Ежедневный бонус</b>\nЗаходите каждый день, награда растёт. Пропустите день — начнёте заново.",
+         "🎁 <b>Daily bonus</b>\nCome back every day and the reward grows. Miss a day and it restarts."),
+    "✅ Bugun olindi": ("✅ Сегодня получено", "✅ Claimed today"), "🎁 Olish: +{n}": ("🎁 Забрать: +{n}", "🎁 Claim: +{n}"),
+    "🎯 <b>Kunlik vazifalar</b>": ("🎯 <b>Задания на сегодня</b>", "🎯 <b>Daily tasks</b>"),
+    "3 marta o'ynang": ("Сыграйте 3 раза", "Play 3 times"), "3 xil o'yin o'ynang": ("Сыграйте в 3 разные игры", "Play 3 different games"),
+    "O'yinlardan 100 achko yig'ing": ("Заработайте 100 очков в играх", "Earn 100 points from games"),
+    "Bugungi bonus olingan. Ertaga qayting.": ("Сегодняшний бонус получен. Возвращайтесь завтра.", "Today's bonus is claimed. Come back tomorrow."),
+    "Bu mukofot olingan.": ("Эта награда уже получена.", "This reward is already claimed."),
+    "Vazifa hali bajarilmagan.": ("Задание ещё не выполнено.", "The task is not finished yet."),
+    "Bronza": ("Бронза", "Bronze"), "Kumush": ("Серебро", "Silver"), "Oltin": ("Золото", "Gold"), "Platina": ("Платина", "Platinum"), "Olmos": ("Алмаз", "Diamond"),
+    "Meva Ninja": ("Фруктовый ниндзя", "Fruit Ninja"), "Pichoq": ("Ножи", "Knife Hit"), "Krot urish": ("Крот", "Whack-a-mole"),
     "Galaktika": ("Галактика", "Galaxy"), "Poyga": ("Гонки", "Racing"), "Sakrash": ("Прыжки", "Jumper"),
     "Minora": ("Башня", "Tower"), "Minalar": ("Сапёр", "Minesweeper"), "X-O": ("Крестики-нолики", "Tic-tac-toe"),
     "🎮 <b>O'yinlar</b>\n👇 Chatda o'ynaladiganlar pastdagi tugmalarda, qolganlari ilovada.":
@@ -140,19 +155,19 @@ T = {
 
 GUIDE = {
     "uz": ("📖 <b>Qo'llanma</b>\n\n1️⃣ <b>Achko yig'ish:</b> o'yin o'ynang, do'st taklif qiling, promokod kiriting.\n"
-           "2️⃣ <b>O'yinlar:</b> ilovada 11 ta o'yin, chatda 2048, Minalar va X-O. Har birida kunlik limit bor.\n"
+           "2️⃣ <b>O'yinlar:</b> ilovada 14 ta o'yin, chatda 2048, Minalar va X-O. Har birida kunlik limit bor.\n"
            "3️⃣ <b>Achko sotib olish:</b> paket tanlang, kartaga pul o'tkazing, chek rasmini botga yuboring.\n"
            "4️⃣ <b>Do'kon:</b> Stars yoki Premium tanlang, username yozing. Admin bajaradi va xabar keladi.\n"
            "5️⃣ <b>Referal:</b> havolangizni ulashing.\n6️⃣ <b>Til va rang:</b> ⚙️ bo'limida.\n"
            "7️⃣ <b>Savol bo'lsa:</b> 🆘 Support."),
     "ru": ("📖 <b>Инструкция</b>\n\n1️⃣ <b>Как получить очки:</b> играйте, приглашайте друзей, вводите промокоды.\n"
-           "2️⃣ <b>Игры:</b> 11 игр в приложении; в чате 2048, сапёр и крестики-нолики. У каждой дневной лимит.\n"
+           "2️⃣ <b>Игры:</b> 14 игр в приложении; в чате 2048, сапёр и крестики-нолики. У каждой дневной лимит.\n"
            "3️⃣ <b>Купить очки:</b> выберите пакет, переведите деньги на карту, отправьте фото чека в бот.\n"
            "4️⃣ <b>Магазин:</b> выберите Stars или Premium и укажите username. Админ выполнит и вы получите сообщение.\n"
            "5️⃣ <b>Рефералы:</b> делитесь своей ссылкой.\n6️⃣ <b>Язык и цвет:</b> раздел ⚙️.\n"
            "7️⃣ <b>Вопросы:</b> 🆘 Поддержка."),
     "en": ("📖 <b>Guide</b>\n\n1️⃣ <b>Earn points:</b> play games, invite friends, redeem promo codes.\n"
-           "2️⃣ <b>Games:</b> 11 games in the app; 2048, Minesweeper and Tic-tac-toe in chat. Each has a daily limit.\n"
+           "2️⃣ <b>Games:</b> 14 games in the app; 2048, Minesweeper and Tic-tac-toe in chat. Each has a daily limit.\n"
            "3️⃣ <b>Buy points:</b> choose a package, pay to the card, send a photo of the receipt to the bot.\n"
            "4️⃣ <b>Shop:</b> choose Stars or Premium and enter a username. An admin completes it and you get a message.\n"
            "5️⃣ <b>Referrals:</b> share your link.\n6️⃣ <b>Language & colour:</b> in ⚙️.\n"
